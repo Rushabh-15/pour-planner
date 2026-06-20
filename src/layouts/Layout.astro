@@ -1,23 +1,102 @@
+---
+import '@fontsource-variable/inter';
+import '../styles/global.css';
+import { SITE } from '../config/content';
+import type { FaqItem } from '../config/content';
+
+interface Props {
+  title?: string;
+  /** Meta description — also used as the og:/twitter: description unless overridden. */
+  description?: string;
+  /** og:/twitter: title when it should differ from the browser <title>. */
+  ogTitle?: string;
+  /** og:/twitter: description override (defaults to `description`). */
+  ogDescription?: string;
+  /** FAQ items to emit as FAQPage JSON-LD. Omit on pages without an FAQ. */
+  faqItems?: FaqItem[];
+}
+
+const {
+  title = `${SITE.name} — Party Alcohol Calculator & Shopping List`,
+  description = SITE.description,
+  ogTitle,
+  ogDescription,
+  faqItems,
+} = Astro.props;
+
+const ogTitleResolved = ogTitle ?? title;
+const ogDescriptionResolved = ogDescription ?? description;
+
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const ogImage = new URL('/og.png', Astro.site).href;
+
+// WebApplication structured data for the tool itself.
+const webAppLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: SITE.name,
+  url: SITE.url,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: 'Any (web browser)',
+  description: SITE.description,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+
+// FAQPage structured data, generated from the exact FAQ items this page renders
+// (answer HTML is identical to what the visible FAQ shows). Null = no FAQ here.
+const faqLd =
+  faqItems && faqItems.length
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faqItems.map((item) => ({
+          '@type': 'Question',
+          name: item.q,
+          acceptedAnswer: { '@type': 'Answer', text: item.a },
+        })),
+      }
+    : null;
+---
+
 <!doctype html>
 <html lang="en">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro Basics</title>
-	</head>
-	<body>
-		<slot />
-	</body>
-</html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
 
-<style>
-	html,
-	body {
-		margin: 0;
-		width: 100%;
-		height: 100%;
-	}
-</style>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={ogTitleResolved} />
+    <meta property="og:description" content={ogDescriptionResolved} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`${SITE.name} — party alcohol calculator`} />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={ogTitleResolved} />
+    <meta name="twitter:description" content={ogDescriptionResolved} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
+    {faqLd && <script type="application/ld+json" is:inline set:html={JSON.stringify(faqLd)} />}
+  </head>
+  <body>
+    <a href="#main" class="skip-link">Skip to calculator</a>
+    <slot />
+  </body>
+</html>

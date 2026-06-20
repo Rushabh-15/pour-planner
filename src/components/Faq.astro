@@ -1,0 +1,29 @@
+---
+import { FAQ } from '../config/content';
+import type { FaqItem } from '../config/content';
+
+interface Props {
+  items?: FaqItem[];
+  eyebrow?: string;
+  title?: string;
+}
+// Answers are trusted authored HTML (wrapped in <p>) — identical to the FAQPage
+// JSON-LD emitted in <head> — so they render with set:html.
+const { items = FAQ, eyebrow = 'FAQ', title = 'Party alcohol calculator FAQ' } = Astro.props;
+---
+
+<section id="faq" class="no-print mx-auto max-w-3xl scroll-mt-20 px-4 py-16 sm:px-6">
+  <p class="font-mono text-xs uppercase tracking-wide text-mute">{eyebrow}</p>
+  <h2 class="mt-3 text-3xl font-semibold tracking-tight text-ink">{title}</h2>
+
+  <dl class="mt-8 divide-y divide-hairline border-t border-hairline">
+    {items.map((item) => (
+      <div class="py-6">
+        <dt>
+          <h3 class="text-base font-semibold text-ink">{item.q}</h3>
+        </dt>
+        <dd class="mt-2 text-body [&_p:not(:first-child)]:mt-3" set:html={item.a} />
+      </div>
+    ))}
+  </dl>
+</section>

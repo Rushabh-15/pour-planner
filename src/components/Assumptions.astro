@@ -1,0 +1,62 @@
+---
+// Trust section: the exact rules & conversions the calculator uses, read live
+// from the config so this can never drift from the actual math.
+import { DRINKS, VOLUME, PACK } from '../config/calculator.config';
+
+const cocktailsPer750 = Math.floor(VOLUME.bottle750Oz / VOLUME.cocktailSpiritOz);
+const cocktailsPerHandle = Math.floor(VOLUME.handle1750Oz / VOLUME.cocktailSpiritOz);
+
+const rules = [
+  `About ${DRINKS.firstHour.moderate} drinks in the first hour, then ${DRINKS.laterHour.moderate} per hour after (moderate drinkers).`,
+  `A ${Math.round(DRINKS.buffer * 100)}% safety buffer is added so you don’t run out.`,
+  `Light and heavy drinkers scale that rate down or up.`,
+  `Ice: about ${PACK.iceLbsPerGuest} lb per guest. Cups: about ${PACK.cupsPerGuest} per guest.`,
+  `Non-drinkers get soft drinks each hour, and there’s bottled water for everyone.`,
+];
+
+const conversions = [
+  `A 750ml bottle of wine pours about ${PACK.glassesPerBottle} glasses (or ${PACK.champagneFlutesPerBottle} sparkling flutes). Case of wine = ${PACK.wineCase} bottles.`,
+  `Beer: a 30-rack = ${PACK.beer30Rack}, a case = ${PACK.beerCase}, a 12-pack = ${PACK.beer12Pack}, a six-pack = ${PACK.beerSixPack}.`,
+  `Spirits at ${VOLUME.cocktailSpiritOz}oz a pour: a 750ml (“a fifth”) ≈ ${cocktailsPer750} cocktails, a 1.75L handle ≈ ${cocktailsPerHandle}.`,
+  `Kegs (12oz beers): half-barrel ≈ ${PACK.kegHalfBarrelServings}, quarter ≈ ${PACK.kegQuarterServings}, sixtel ≈ ${PACK.kegSixtelServings}.`,
+  `One cocktail ≈ ${VOLUME.cocktailSpiritOz}oz spirit + ${VOLUME.cocktailMixerOz}oz mixer.`,
+];
+---
+
+<section id="assumptions" class="no-print scroll-mt-20 border-y border-hairline bg-canvas-soft">
+  <div class="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
+    <div class="max-w-2xl">
+      <p class="font-mono text-xs uppercase tracking-wide text-mute">The assumptions</p>
+      <h2 class="mt-3 text-3xl font-semibold tracking-tight text-ink">The math, out in the open.</h2>
+      <p class="mt-3 text-body">
+        No black box. Here are the per-person rules of thumb and conversions behind every number —
+        all editable in a single config file if your crowd runs differently.
+      </p>
+    </div>
+
+    <div class="mt-10 grid gap-6 md:grid-cols-2">
+      <div class="rounded-lg border border-hairline bg-canvas p-6 shadow-soft">
+        <h3 class="font-semibold text-ink">Per-person rules</h3>
+        <ul class="mt-3 space-y-2.5">
+          {rules.map((r) => (
+            <li class="flex gap-2.5 text-sm text-body">
+              <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-hairline-strong" aria-hidden="true"></span>
+              <span>{r}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="rounded-lg border border-hairline bg-canvas p-6 shadow-soft">
+        <h3 class="font-semibold text-ink">Conversions we use</h3>
+        <ul class="mt-3 space-y-2.5">
+          {conversions.map((c) => (
+            <li class="flex gap-2.5 text-sm text-body">
+              <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-hairline-strong" aria-hidden="true"></span>
+              <span>{c}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>

@@ -7,11 +7,25 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "prebuild": "node scripts/generate-og.mjs",
     "build": "astro build",
     "preview": "astro preview",
+    "check": "astro check",
+    "test": "node scripts/test-calc.mjs && astro build && node scripts/test-dom.mjs",
+    "test:logic": "node scripts/test-calc.mjs",
+    "og": "node scripts/generate-og.mjs",
     "astro": "astro"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
     "astro": "^6.4.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.9",
+    "@astrojs/sitemap": "^3.7.3",
+    "@tailwindcss/vite": "^4.3.1",
+    "happy-dom": "^20.10.6",
+    "tailwindcss": "^4.3.1",
+    "typescript": "^6.0.3"
   }
 }

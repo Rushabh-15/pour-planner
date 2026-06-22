@@ -1,32 +1,40 @@
 # 🍸 How Much Booze
 
-A free, single-purpose **party drink calculator** for [howmuchbooze.com](https://howmuchbooze.com).
-Tell it your guests, hours and event type and it tells you exactly how much to buy —
-beer, wine, spirits, mixers, ice, cups and non-alcoholic drinks — then turns it into a
-**ready-to-shop list in real store units** (cases, handles, kegs, bags of ice, cup packs).
+A free, single-purpose **party alcohol calculator** for [howmuchbooze.com](https://howmuchbooze.com).
+Enter your guests, hours and event type, hit **Calculate**, and it turns that into an exact
+**shopping list in real store units** — cases of beer, bottles of wine, handles of spirits,
+mixers, ice, cups and non-alcoholic drinks.
 
 The shopping list is the hero. Everything else exists to make it accurate.
 
 ## Why it's better than the alternatives
 
-Most calculators (e.g. Omnicalculator's) only spit out raw numbers. This one adds:
+Most calculators only give you a raw number of drinks. This one adds:
 
 - ✅ A real **shopping list** rounded up to purchasable units (3 cases, 14 bottles, 1 handle…)
 - ✅ **8 event presets** (wedding, BBQ, birthday, cocktail party, holiday, NYE, game day, graduation)
-- ✅ **3 modes** — Quick (guests + hours), Custom Mix (beer/wine/spirits sliders), Build Your Bar (signature cocktail)
-- ✅ **Event-based signature cocktail suggestions** — quick-pick the 5 most popular drinks for the chosen event
+- ✅ **Minimal by default** — just guests + hours + event type and one clear **Calculate** button.
+  The extras (drinker intensity, beer/wine/spirits sliders, non-drinkers, signature cocktail) live
+  in a **Customize** section that is collapsed by default.
+- ✅ **Explicit Calculate flow** — nothing is computed on load or while you type. Change an input
+  after a result and it shows a "recalculate" cue instead of silently updating or resetting.
+- ✅ **Event-based signature cocktail suggestions** — quick-pick the 5 most popular drinks per event
 - ✅ **Keg-vs-cans** comparison and a rough **cost estimate**
-- ✅ **Copy / Print / Share** — share encodes the whole state in the URL and restores it on load
-- ✅ Non-drinkers / designated drivers lower alcohol and scale up soft drinks + water
+- ✅ **Copy / Print / Share** — Share encodes the whole plan in the URL; opening that link restores
+  the inputs **and** their result
+- ✅ Non-drinkers / designated drivers lower the alcohol and scale up soft drinks + water
 - ✅ A dedicated **wedding alcohol calculator** landing page (`/wedding-alcohol-calculator/`)
 
 ## Constraints (by design)
 
-- **100% free to run.** Static site, deployable to any free host. The only cost is the domain.
-- **No backend, no database, no cookies, no localStorage.** All logic is client-side; sharing/saving
-  uses URL params + in-memory state only.
+- **Free to run.** Static site on Cloudflare Workers Static Assets (asset requests are unmetered on
+  the free plan). The only real cost is the domain.
+- **No backend, no database, no cookies for state, no localStorage.** The calculator logic is
+  client-side; sharing/saving uses URL params + in-memory state only — the numbers you enter never
+  leave your browser.
 - **Dependency-light.** No UI framework on the client — the calculator is one vanilla-TS island
-  enhancing server-rendered HTML, so it works (and is SEO-readable) before JS loads.
+  enhancing server-rendered HTML. The page content (hero, guide, FAQ) is SEO-readable without JS;
+  the calculator itself needs JS to compute.
 
 ## Tech stack
 
@@ -34,6 +42,7 @@ Most calculators (e.g. Omnicalculator's) only spit out raw numbers. This one add
 - Self-hosted [Inter](https://rsms.me/inter/) via `@fontsource-variable/inter` (no external font request)
 - `@astrojs/sitemap` for `sitemap-index.xml`
 - `sharp` (ships with Astro) to generate the OG image at build time
+- [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) for hosting, via Wrangler
 
 ## Project structure
 
@@ -41,23 +50,25 @@ Most calculators (e.g. Omnicalculator's) only spit out raw numbers. This one add
 src/
 ├── config/
 │   ├── calculator.config.ts   # ⭐ SINGLE source of truth: every tunable number
-│   ├── cocktails.config.ts    #    event → 5 signature-cocktail suggestions (editable)
-│   ├── affiliate.config.ts    #    affiliate flag + link templates (OFF by default)
-│   └── content.ts             #    page meta, hero copy, the guide + FAQ (also feeds JSON-LD)
+│   ├── cocktails.config.ts    #    event → 5 signature-cocktail suggestions
+│   ├── content.ts             #    page meta, hero copy, the guide + FAQ (also feeds JSON-LD)
+│   ├── contact.config.ts      #    contact email + optional (off-by-default) contact form
+│   └── affiliate.config.ts    #    affiliate flag + link templates (OFF by default)
 ├── lib/                       # pure, framework-free, unit-tested logic
 │   ├── calculator.ts          #    the engine: inputs → drinks → purchasable units
 │   ├── url.ts                 #    encode/decode + sanitize shareable state
 │   ├── render.ts              #    HTML for the dynamic result regions (server + client)
 │   ├── plaintext.ts           #    the "Copy list" text
 │   ├── format.ts • types.ts
-├── components/                # Header, Hero, Calculator, HowItWorks, Assumptions, SeoGuide, Faq, Footer
-├── pages/                     # index.astro (home) + wedding-alcohol-calculator.astro
+├── components/                # Header, Hero, PageHero, Calculator, HowItWorks, Assumptions, SeoGuide, Faq, Footer
+├── pages/                     # home, wedding-alcohol-calculator, about, contact, privacy, terms, 404, 500
 ├── layouts/Layout.astro       # <head>, per-page SEO meta, OG/Twitter, JSON-LD, fonts, skip link
-├── scripts/calculator.ts      # the only hydrating island (DOM ↔ engine, live updates)
+├── scripts/calculator.ts      # the only hydrating island (DOM ↔ engine, explicit Calculate flow)
 └── styles/global.css          # DESIGN.md tokens → @theme, dark mode, print, a11y
 scripts/
 ├── generate-og.mjs            # builds public/og.png + apple-touch-icon at prebuild
-└── test-calc.mjs              # logic tests (npm test)
+├── test-calc.mjs              # pure logic tests
+└── test-dom.mjs               # island integration tests (happy-dom)
 ```
 
 ## Tweaking the numbers
@@ -79,32 +90,41 @@ With the flag off, copy/print/share all work and no buy buttons or ad slots appe
 
 ## Commands
 
-| Command           | Action                                                  |
-| :---------------- | :------------------------------------------------------ |
-| `npm install`     | Install dependencies                                    |
-| `npm run dev`     | Dev server at `localhost:4321`                          |
-| `npm run build`   | Build to `./dist/` (runs the OG image generator first)  |
-| `npm run preview` | Preview the production build locally                    |
-| `npm run check`   | Type-check (`astro check`)                              |
-| `npm test`        | Run the calculation logic tests                         |
-| `npm run og`      | Regenerate `public/og.png` + icons                      |
+| Command           | Action                                                      |
+| :---------------- | :---------------------------------------------------------- |
+| `npm install`     | Install dependencies                                        |
+| `npm run dev`     | Dev server at `localhost:4321`                              |
+| `npm run build`   | Build to `./dist/` (runs the OG image generator first)      |
+| `npm run preview` | Preview the production build locally                        |
+| `npm run check`   | Type-check (`astro check`)                                  |
+| `npm test`        | Logic tests + build + island integration tests              |
+| `npm run deploy`  | Build and deploy to Cloudflare Workers (`wrangler deploy`)  |
+| `npm run og`      | Regenerate `public/og.png` + icons                          |
 
-## Deploy (pick any free host)
+## Deploy
 
-Build command `npm run build`, output directory `dist`.
+Hosted on **Cloudflare Workers Static Assets** — config is in `wrangler.jsonc`, which serves the
+built `./dist` directory directly (no Worker code, no SSR).
 
-- **Cloudflare Pages / Netlify:** connect the repo; set build = `npm run build`, output = `dist`.
-  A `netlify.toml` is included.
-- **GitHub Pages:** `.github/workflows/deploy.yml` builds and deploys on push to `main`/`master`.
-  Add the `howmuchbooze.com` custom domain in repo Settings → Pages (a custom domain serves at the
-  root, so no `base` change is needed). For a project page served at `/<repo>` instead, set
-  `base: '/<repo>'` in `astro.config.mjs`.
+```
+npx wrangler login   # once, to authenticate
+npm run deploy       # = npm run build && wrangler deploy
+```
+
+Because it's a plain static build (`npm run build` → `dist/`), it can also be hosted on any static
+host (Cloudflare Pages, Netlify, GitHub Pages, …) by pointing the host at build command
+`npm run build`, output directory `dist`.
 
 ## Accessibility & privacy
 
 Semantic HTML, every input labelled, keyboard-operable sliders with ARIA, visible focus states,
 `prefers-reduced-motion` and `prefers-color-scheme` (dark mode) respected, AA-contrast palette,
-skip link. No tracking, no cookies, no data leaves the browser.
+skip link.
+
+The calculator runs entirely in your browser: the guest counts and numbers you enter are never
+sent anywhere and aren't stored (sharing uses URL params only). The site does load Google Analytics
+for aggregate traffic stats — remove the `gtag` snippet in `src/layouts/Layout.astro` if you want a
+zero-cookie, zero-analytics footprint.
 
 > Results are estimates — plan for your own crowd, drink and serve responsibly, and follow your
 > local laws. Intended for adults of legal drinking age.

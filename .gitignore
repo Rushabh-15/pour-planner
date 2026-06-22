@@ -26,3 +26,8 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# local agent / skill tooling (not part of the site)
+.claude/
+.agents/
+skills-lock.json

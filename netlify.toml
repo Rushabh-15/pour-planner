@@ -1,7 +1,0 @@
-# Netlify deploy config (free tier). Connect the repo and it just works.
-[build]
-  command = "npm run build"
-  publish = "dist"
-
-[build.environment]
-  NODE_VERSION = "22"

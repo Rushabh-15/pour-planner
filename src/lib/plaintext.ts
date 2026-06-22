@@ -2,6 +2,7 @@
 
 import { money, num, plural } from './format';
 import { PRESETS } from '../config/calculator.config';
+import { kegSummary } from './render';
 import type { CalcResult } from './types';
 
 export function toPlainText(r: CalcResult): string {
@@ -35,11 +36,7 @@ export function toPlainText(r: CalcResult): string {
   lines.push('');
 
   if (r.kegComparison) {
-    const k = r.kegComparison;
-    lines.push(
-      `Beer tip: ${k.kegCount} half-barrel ${plural(k.kegCount, 'keg')} ` +
-        `(~${num(k.kegServings)} beers) ≈ ${money(k.kegCost)} vs ${money(k.cansCost)} in cans.`,
-    );
+    lines.push(`Beer tip: ${kegSummary(r.kegComparison)}`);
     lines.push('');
   }
 

@@ -23,6 +23,13 @@ export const SITE = {
     'shopping list: cases of beer, bottles of wine, handles of spirits, kegs, ice and cups.',
 };
 
+/**
+ * Date the legal pages (privacy, terms) were last revised. Shown to visitors,
+ * so update it whenever you actually change that content — do NOT wire it to
+ * the build date.
+ */
+export const LEGAL_LAST_UPDATED = 'June 20, 2026';
+
 // ─────────────────────────────────────────────────────────────────────────
 // Per-page <head> metadata. `description` doubles as the og:description and the
 // meta description (kept identical on purpose). `ogTitle` may differ from the
@@ -34,7 +41,7 @@ export interface PageMeta {
   description: string;
 }
 
-export const PAGE: Record<'home' | 'wedding', PageMeta> = {
+export const PAGE: Record<'home' | 'wedding' | 'about' | 'privacy' | 'terms' | 'contact', PageMeta> = {
   home: {
     title: 'Party Alcohol Calculator | How Much Alcohol for a Party',
     ogTitle: 'Party Alcohol Calculator – How Much Alcohol to Buy for a Party',
@@ -46,6 +53,34 @@ export const PAGE: Record<'home' | 'wedding', PageMeta> = {
     description:
       'Free wedding alcohol calculator. Enter your guest count and reception hours and get an ' +
       'exact bar shopping list: beer, wine, spirits, a signature cocktail, mixers, ice and cups.',
+  },
+  about: {
+    title: 'About | How Much Booze Party Alcohol Calculator',
+    ogTitle: 'About How Much Booze — the free party alcohol calculator',
+    description:
+      'How Much Booze is a free, private party & wedding alcohol calculator that turns your guest ' +
+      'count into an exact shopping list. Learn what it does and why we built it.',
+  },
+  privacy: {
+    title: 'Privacy Policy | How Much Booze',
+    ogTitle: 'Privacy Policy — How Much Booze',
+    description:
+      'How How Much Booze handles privacy: the calculator runs entirely in your browser, we don’t ' +
+      'collect or store the numbers you enter, and the site uses no cookies and no tracking.',
+  },
+  terms: {
+    title: 'Terms & Conditions | How Much Booze',
+    ogTitle: 'Terms & Conditions — How Much Booze',
+    description:
+      'The terms for using How Much Booze. The calculator gives planning estimates only, with no ' +
+      'guarantee of accuracy — please drink responsibly and follow your local laws.',
+  },
+  contact: {
+    title: 'Contact | How Much Booze',
+    ogTitle: 'Contact How Much Booze',
+    description:
+      'Get in touch with How Much Booze. Questions, feedback and corrections about the party & ' +
+      'wedding alcohol calculator are welcome.',
   },
 };
 
@@ -63,17 +98,15 @@ export const HERO: Record<'home' | 'wedding', HeroCopy> = {
     eyebrow: 'Free alcohol calculator for parties & weddings',
     title: 'Party Alcohol Calculator',
     subhead:
-      'How much alcohol do you need for a party or wedding? Enter your guests and hours and get ' +
-      'an exact shopping list in real store units — cases of beer, bottles of wine, handles of ' +
-      'spirits, kegs, ice and cups. Free, private, no sign-up.',
+      'How much alcohol do you need for a party? Enter your guests and hours, hit Calculate, and ' +
+      'get an exact shopping list in real store units. Free, private, no sign-up.',
   },
   wedding: {
     eyebrow: 'Free wedding alcohol calculator',
     title: 'Wedding Alcohol Calculator',
     subhead:
-      'How much alcohol do you need for a wedding? Enter your guest count and reception hours ' +
-      'and get an exact bar shopping list — beer, wine, spirits, a signature cocktail, mixers, ' +
-      'ice and cups, rounded to what stores actually sell.',
+      'How much alcohol do you need for a wedding? Enter your guest count and reception hours, ' +
+      'hit Calculate, and get an exact bar shopping list rounded to what stores actually sell.',
   },
 };
 
@@ -85,15 +118,15 @@ export interface HowStep {
 export const HOW_IT_WORKS: HowStep[] = [
   {
     title: 'Enter the basics',
-    body: 'Add your guest count and how long the party runs. That alone gives an instant estimate of how much alcohol to buy in Quick mode.',
+    body: 'Add your guest count and how long the party runs, then pick the event type that fits. That alone is enough for a solid estimate.',
   },
   {
-    title: 'Pick an event & tune the mix',
-    body: 'Choose a preset like wedding or BBQ to pre-fill sensible defaults, then slide the beer / wine / spirits ratio and drinker intensity to match your crowd.',
+    title: 'Customize if you want',
+    body: 'Open Customize to set drinker intensity, the beer / wine / spirits mix, non-drinkers and a signature cocktail — or skip it and sensible defaults apply.',
   },
   {
-    title: 'Shop the list',
-    body: 'Get a real shopping list rounded to what stores actually sell — cases, 12-packs, handles, kegs, bags of ice — then copy, print or share it.',
+    title: 'Calculate & shop',
+    body: 'Hit Calculate for a shopping list rounded to what stores actually sell — cases, handles, kegs, bags of ice — then copy, print or share it.',
   },
 ];
 
@@ -107,10 +140,10 @@ export interface GuideBlock {
 }
 
 export const SEO_GUIDE_LEAD =
-  'A party alcohol calculator takes the guesswork out of stocking the bar. Tell it how many ' +
-  'guests are coming and how long the event runs, and it estimates how much alcohol to buy and ' +
-  'turns that into a shopping list you can actually take to the store. Here is how the numbers ' +
-  'behind this alcohol calculator for a party work, and how to adapt them to your crowd.';
+  'A party alcohol calculator takes the guesswork out of stocking the bar: tell it how many ' +
+  'guests are coming and how long the event runs, and it turns how much alcohol to buy into a ' +
+  'shopping list you can take to the store. Here is how the numbers behind it work, and how to ' +
+  'adapt them to your crowd.';
 
 export const SEO_GUIDE: GuideBlock[] = [
   {

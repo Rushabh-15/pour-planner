@@ -19,6 +19,7 @@ import {
   KEG_SUGGEST_THRESHOLD,
   WINE_SPLIT,
 } from '../config/calculator.config';
+import { usesCitrus } from '../config/cocktails.config';
 import { num, plural, trim } from './format';
 import type {
   CalcResult,
@@ -128,9 +129,11 @@ export function calculate(inputs: CalculatorInputs): CalcResult {
   const softDrinks = ceil(
     nonDrinkers * (hours + 1) * SOFT.perNonDrinkerPerHour + drinkers * SOFT.perDrinker,
   );
-  // Everyone needs water; at least the per-guest floor.
+  // Everyone needs water (at least the per-guest floor); non-drinkers reach for
+  // it more, so more of them raises the total alongside the soft drinks.
   const waters = ceil(
-    guests * Math.max(SOFT.waterMinPerGuest, hours * SOFT.waterPerGuestPerHour),
+    guests * Math.max(SOFT.waterMinPerGuest, hours * SOFT.waterPerGuestPerHour) +
+      nonDrinkers * hours * SOFT.waterExtraPerNonDrinkerPerHour,
   );
 
   const breakdown: DrinkBreakdown = {
@@ -246,16 +249,28 @@ export function calculate(inputs: CalculatorInputs): CalcResult {
       estCost: mixerBottles * PRICE.mixerBottle,
     });
 
-    // Citrus / garnish.
-    const citrus = ceil(cocktails / PACK.cocktailsPerCitrus);
-    shopping.push({
-      category: 'garnish',
-      label: 'Citrus & garnish',
-      packs: `${num(citrus)} ${plural(citrus, 'lime/lemon', 'limes/lemons')}`,
-      detail: 'For cocktails and the signature drink',
-      query: 'limes lemons',
-      estCost: citrus * PRICE.citrus,
-    });
+    // Citrus / garnish. Scale ONLY to cocktails that actually use citrus. If the
+    // signature drink is a no-citrus one (e.g. an Espresso Martini), its share of
+    // the cocktails is excluded so we don't buy limes nobody will cut.
+    const sigName = inputs.signatureName?.trim() || SIGNATURE.defaultName;
+    const sigSkipsCitrus = signatureCocktails > 0 && !usesCitrus(sigName);
+    const citrusCocktails = cocktails - (sigSkipsCitrus ? signatureCocktails : 0);
+    const citrus = ceil(citrusCocktails / PACK.cocktailsPerCitrus);
+    if (citrus > 0) {
+      const garnishDetail = sigSkipsCitrus
+        ? `For the cocktails — your ${sigName} needs no citrus`
+        : signatureCocktails > 0
+          ? 'For the cocktails and the signature drink'
+          : 'For the cocktails';
+      shopping.push({
+        category: 'garnish',
+        label: 'Citrus & garnish',
+        packs: `${num(citrus)} ${plural(citrus, 'lime/lemon', 'limes/lemons')}`,
+        detail: garnishDetail,
+        query: 'limes lemons',
+        estCost: citrus * PRICE.citrus,
+      });
+    }
   }
 
   // Ice — needed whenever anyone is drinking anything. Base is ~1.5 lb/guest
@@ -263,11 +278,20 @@ export function calculate(inputs: CalculatorInputs): CalcResult {
   const iceLbs = guests * PACK.iceLbsPerGuest + cocktails * PACK.iceLbsPerCocktail;
   const iceBags = ceil(iceLbs / PACK.iceBagLbs);
   if (iceBags > 0) {
+    // State every factor that goes into the total so the rule reproduces the
+    // number: a flat per-guest base, plus extra ice for each cocktail shaken or
+    // stirred. (Without the cocktail term the stated rate wouldn't match.)
+    // Show the cocktail rate exactly (0.25, not trim()'d to 0.3) so the stated
+    // rule reproduces the total: guests × 1.5 + cocktails × 0.25.
+    const iceDetail =
+      cocktails > 0
+        ? `≈ ${num(iceLbs)} lb · ${trim(PACK.iceLbsPerGuest)} lb/guest + ${PACK.iceLbsPerCocktail} lb/cocktail`
+        : `≈ ${num(iceLbs)} lb · ${trim(PACK.iceLbsPerGuest)} lb per guest`;
     shopping.push({
       category: 'ice',
       label: 'Ice',
       packs: `${num(iceBags)} ${plural(iceBags, 'bag')} (10 lb)`,
-      detail: `≈ ${num(iceLbs)} lb · ${trim(PACK.iceLbsPerGuest)} lb per guest`,
+      detail: iceDetail,
       note: `Hot day or chilling bottles in coolers? Plan ~${trim(
         PACK.iceLbsPerGuestHot,
       )} lb per guest.`,
@@ -340,21 +364,63 @@ export function calculate(inputs: CalculatorInputs): CalcResult {
   };
 }
 
-/** Compare buying beer as cans/cases vs. a half-barrel keg (only when sensible). */
+/** Cost of covering `beers` 12oz servings with cans/cases (greedy pack-out). */
+function beerCansCost(beers: number): number {
+  const [cases, twelvePacks, sixPacks] = packInto(beers, [
+    PACK.beerCase,
+    PACK.beer12Pack,
+    PACK.beerSixPack,
+  ]);
+  return cases * PRICE.beerCase + twelvePacks * PRICE.beer12Pack + sixPacks * PRICE.beerSixPack;
+}
+
+/**
+ * Compare buying the beer as cans/cases vs. a half-barrel keg — but fairly.
+ *
+ * A half-barrel only comes in one size (~165 12oz beers), so the comparison has
+ * to be apples-to-apples about how many beers you actually get:
+ *  • Below one keg's worth, the keg over-provides; we keep the real numbers and
+ *    say BY HOW MANY beers it overshoots, so a 165-beer keg is never implied as
+ *    "right-sized" for a 90-beer party.
+ *  • At one keg or more, the fair plan is whole kegs for the bulk + a few cans
+ *    for the leftover, which covers the SAME beer count as the all-cans option.
+ */
 function buildKegComparison(beers: number, shopping: ShoppingItem[]): KegComparison | null {
   if (beers < KEG_SUGGEST_THRESHOLD) return null;
-  const cansCost = shopping.find((i) => i.category === 'beer')?.estCost ?? 0;
-  const kegCount = Math.ceil(beers / PACK.kegHalfBarrelServings);
-  const kegServings = kegCount * PACK.kegHalfBarrelServings;
-  const kegCost = kegCount * PRICE.kegHalfBarrel;
-  const cheaper = kegCost <= cansCost ? 'keg' : 'cans';
+  const servings = PACK.kegHalfBarrelServings; // ~165 per half-barrel
+  // Cost of covering exactly the beers needed with cans/cases (matches the list).
+  const cansCost = shopping.find((i) => i.category === 'beer')?.estCost ?? beerCansCost(beers);
+
+  const wholeKegs = Math.floor(beers / servings);
+  if (wholeKegs === 0) {
+    // Below one keg: the smallest half-barrel pours MORE than the party needs.
+    const kegCost = PRICE.kegHalfBarrel;
+    return {
+      needed: beers,
+      kegCount: 1,
+      kegServings: servings,
+      overflow: servings - beers,
+      remainder: 0,
+      kegCost,
+      cansCost,
+      cheaper: kegCost <= cansCost ? 'keg' : 'cans',
+      savings: Math.abs(kegCost - cansCost),
+    };
+  }
+
+  // One or more whole kegs cover the bulk; the leftover is cheaper as cans, so
+  // the keg "plan" (kegs + a few cans) covers the SAME beer count as all-cans.
+  const remainder = beers - wholeKegs * servings;
+  const kegCost = wholeKegs * PRICE.kegHalfBarrel + (remainder > 0 ? beerCansCost(remainder) : 0);
   return {
-    servings: beers,
-    kegCount,
-    kegServings,
+    needed: beers,
+    kegCount: wholeKegs,
+    kegServings: wholeKegs * servings,
+    overflow: 0,
+    remainder,
     kegCost,
     cansCost,
-    cheaper,
+    cheaper: kegCost <= cansCost ? 'keg' : 'cans',
     savings: Math.abs(kegCost - cansCost),
   };
 }

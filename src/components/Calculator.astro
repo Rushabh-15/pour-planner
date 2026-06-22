@@ -1,32 +1,20 @@
 ---
-import { calculate } from '../lib/calculator';
 import { inputsForPreset, DEFAULT_PRESET, PRESETS, LIMITS } from '../config/calculator.config';
 import { cocktailsForPreset } from '../config/cocktails.config';
-import {
-  renderShoppingList,
-  renderBreakdown,
-  renderKeg,
-  renderCocktailSuggestions,
-  summaryLine,
-} from '../lib/render';
-import { money, num } from '../lib/format';
+import { renderCocktailSuggestions } from '../lib/render';
 import type { PresetId } from '../lib/types';
 
 interface Props {
-  /** Event the calculator opens on for this page (wedding page seeds 'wedding'). */
+  /** Event the calculator opens on for this page (the wedding page seeds 'wedding'). */
   presetId?: Exclude<PresetId, 'custom'>;
 }
 const { presetId = DEFAULT_PRESET } = Astro.props;
 
-// Server-rendered first paint: real numbers for this page's default event,
-// computed by the very same engine the browser uses. Works without JS, SEO-safe.
+// First paint pre-fills the form with this page's default event so the inputs
+// are ready to go — but it deliberately computes NO result. The shopping list
+// appears only after the visitor clicks Calculate, or when a shared link
+// restores a saved plan (handled client-side in calculator.ts).
 const inputs = inputsForPreset(presetId);
-const result = calculate(inputs);
-
-const listHtml = renderShoppingList(result);
-const breakdownHtml = renderBreakdown(result);
-const kegHtml = renderKeg(result);
-const summary = summaryLine(result);
 const suggestionsHtml = renderCocktailSuggestions(
   cocktailsForPreset(inputs.preset),
   inputs.signatureName,
@@ -37,43 +25,58 @@ const H = LIMITS.hours;
 const N = LIMITS.nonDrinkers;
 ---
 
-<section id="calculator" class="mx-auto max-w-6xl scroll-mt-20 px-4 sm:px-6">
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+<section id="calculator" class="scroll-mt-20">
+  <div class="no-print mx-auto max-w-2xl px-4 sm:px-6">
+    <!--
+      Client-side crash fallback. Server-rendered but hidden; the calculator
+      island reveals it (see src/scripts/calculator.ts → failCalc) only if init
+      or Calculate throws, so a JS error shows a friendly recovery card instead
+      of a broken UI. role="alert" announces it; tabindex lets us move focus to it.
+    -->
+    <div
+      id="calc-error"
+      role="alert"
+      tabindex="-1"
+      hidden
+      class="mb-6 rounded-xl border border-hairline bg-canvas p-5 shadow-soft sm:p-6"
+    >
+      <p class="font-mono text-xs uppercase tracking-wide text-error">Calculator error</p>
+      <h2 class="mt-2 text-lg font-semibold tracking-tight text-ink">Something went wrong</h2>
+      <p class="mt-2 text-sm text-body">
+        The calculator hit an unexpected error. Reloading the page usually clears it up.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <button
+          id="calc-error-reload"
+          type="button"
+          class="inline-flex h-10 items-center rounded-pill bg-accent px-5 text-sm font-medium text-on-accent transition-opacity hover:opacity-90"
+        >
+          Reload the calculator
+        </button>
+        <a
+          href="/500"
+          class="inline-flex h-10 items-center rounded-pill border border-hairline bg-canvas px-5 text-sm font-medium text-ink transition-colors hover:bg-canvas-soft-2"
+        >
+          More help
+        </a>
+      </div>
+    </div>
+
     <!-- ───────────────────────── INPUTS ───────────────────────── -->
-    <form id="calc-form" data-default-preset={presetId} class="no-print rounded-xl border border-hairline bg-canvas p-5 shadow-soft sm:p-6" novalidate>
-      <h2 class="text-xl font-semibold tracking-tight text-ink">Build your order</h2>
-      <p class="mt-1 text-sm text-body">Adjust anything — results update live.</p>
-
-      <!-- Mode -->
-      <fieldset class="mt-5">
-        <legend class="mb-2 font-mono text-xs uppercase tracking-wide text-mute">Mode</legend>
-        <div class="grid grid-cols-3 gap-1 rounded-lg border border-hairline bg-canvas-soft p-1">
-          {[
-            { v: 'quick', label: 'Quick', hint: 'Guests + hours' },
-            { v: 'custom', label: 'Custom mix', hint: 'Set the ratio' },
-            { v: 'build', label: 'Build bar', hint: 'Signature drink' },
-          ].map((m) => (
-            <label class="cursor-pointer">
-              <input type="radio" name="mode" value={m.v} checked={inputs.mode === m.v} class="peer sr-only" />
-              <span
-                class="flex flex-col items-center rounded-md px-2 py-1.5 text-center text-sm font-medium text-body transition-colors peer-checked:bg-canvas peer-checked:text-ink peer-checked:shadow-soft peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--ring)]"
-              >
-                {m.label}
-                <span class="text-[11px] font-normal text-mute">{m.hint}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <!-- Basics -->
-      <div class="mt-5 grid grid-cols-2 gap-4">
+    <form
+      id="calc-form"
+      data-default-preset={presetId}
+      class="rounded-xl border border-hairline bg-canvas p-6 shadow-card sm:p-7"
+      novalidate
+    >
+      <!-- Essentials: the minimum needed for a result -->
+      <div class="grid grid-cols-2 gap-4">
         <div>
           <label for="guests" class="block text-sm font-medium text-ink">Guests</label>
           <input
             id="guests" name="guests" type="number" inputmode="numeric" autocomplete="off"
             min={G.min} max={G.max} step="1" value={inputs.guests}
-            class="mt-1.5 h-11 w-full rounded-md border border-hairline bg-canvas px-3 text-ink tabular-nums focus:border-hairline-strong"
+            class="mt-1.5 h-12 w-full rounded-md border border-hairline bg-canvas px-3 text-ink tabular-nums focus:border-hairline-strong"
           />
         </div>
         <div>
@@ -81,154 +84,191 @@ const N = LIMITS.nonDrinkers;
           <input
             id="hours" name="hours" type="number" inputmode="decimal" autocomplete="off"
             min={H.min} max={H.max} step={H.step} value={inputs.hours}
-            class="mt-1.5 h-11 w-full rounded-md border border-hairline bg-canvas px-3 text-ink tabular-nums focus:border-hairline-strong"
+            class="mt-1.5 h-12 w-full rounded-md border border-hairline bg-canvas px-3 text-ink tabular-nums focus:border-hairline-strong"
           />
         </div>
       </div>
 
-      <!-- Event preset -->
       <div class="mt-4">
         <label for="preset" class="block text-sm font-medium text-ink">Event type</label>
         <select
           id="preset" name="preset"
-          class="mt-1.5 h-11 w-full rounded-md border border-hairline bg-canvas px-3 text-ink focus:border-hairline-strong"
+          class="mt-1.5 h-12 w-full rounded-md border border-hairline bg-canvas px-3 text-ink focus:border-hairline-strong"
         >
           {PRESETS.map((p) => (
             <option value={p.id} selected={inputs.preset === p.id}>{p.emoji} {p.label}</option>
           ))}
           <option value="custom" selected={inputs.preset === 'custom'}>✏️ Custom</option>
         </select>
-        <p id="preset-blurb" class="mt-1.5 text-xs text-mute">Presets pre-fill sensible defaults you can override.</p>
+        <p id="preset-blurb" class="mt-1.5 text-xs text-mute">Sets a sensible duration and mix you can fine-tune.</p>
       </div>
 
-      <!-- Advanced (hidden in Quick mode) -->
-      <div data-group="advanced" class="mt-5 space-y-5 border-t border-hairline pt-5">
-        <!-- Non-drinkers -->
-        <div>
-          <label for="nonDrinkers" class="block text-sm font-medium text-ink">Non-drinkers / designated drivers</label>
-          <input
-            id="nonDrinkers" name="nonDrinkers" type="number" inputmode="numeric" autocomplete="off"
-            min={N.min} max={N.max} step="1" value={inputs.nonDrinkers}
-            class="mt-1.5 h-11 w-full rounded-md border border-hairline bg-canvas px-3 text-ink tabular-nums focus:border-hairline-strong"
-          />
-          <p class="mt-1.5 text-xs text-mute">Lowers alcohol; adds soft drinks + water.</p>
-        </div>
+      <!-- Customize: everything secondary, collapsed by default -->
+      <details id="customize" class="group mt-5 border-t border-hairline pt-5">
+        <summary class="-mx-2 flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-canvas-soft-2">
+          <span class="flex flex-wrap items-baseline gap-x-2">
+            <span>Customize</span>
+            <span class="font-normal text-mute">intensity, mix, non-drinkers, signature drink</span>
+          </span>
+          <svg class="size-4 shrink-0 text-mute transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </summary>
 
-        <!-- Intensity -->
-        <fieldset>
-          <legend class="mb-2 text-sm font-medium text-ink">Drinker intensity</legend>
-          <div class="grid grid-cols-3 gap-1 rounded-lg border border-hairline bg-canvas-soft p-1">
-            {[
-              { v: 'light', label: 'Light' },
-              { v: 'moderate', label: 'Moderate' },
-              { v: 'heavy', label: 'Heavy' },
-            ].map((it) => (
-              <label class="cursor-pointer">
-                <input type="radio" name="intensity" value={it.v} checked={inputs.intensity === it.v} class="peer sr-only" />
-                <span class="block rounded-md px-2 py-1.5 text-center text-sm font-medium text-body transition-colors peer-checked:bg-canvas peer-checked:text-ink peer-checked:shadow-soft peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--ring)]">
-                  {it.label}
-                </span>
-              </label>
-            ))}
+        <div class="mt-5 space-y-6">
+          <!-- Non-drinkers -->
+          <div>
+            <label for="nonDrinkers" class="block text-sm font-medium text-ink">Non-drinkers / designated drivers</label>
+            <input
+              id="nonDrinkers" name="nonDrinkers" type="number" inputmode="numeric" autocomplete="off"
+              min={N.min} max={N.max} step="1" value={inputs.nonDrinkers}
+              class="mt-1.5 h-12 w-full rounded-md border border-hairline bg-canvas px-3 text-ink tabular-nums focus:border-hairline-strong"
+            />
+            <p class="mt-1.5 text-xs text-mute">Lowers alcohol; adds soft drinks and water.</p>
           </div>
-        </fieldset>
 
-        <!-- Drink mix -->
-        <fieldset>
-          <div class="mb-1 flex items-baseline justify-between">
-            <legend class="text-sm font-medium text-ink">Drink mix</legend>
-            <span id="mix-total" class="font-mono text-xs text-mute">Total 100%</span>
-          </div>
-          <p id="mix-help" class="mb-3 text-xs text-mute">Sliders always reconcile to 100%.</p>
+          <!-- Intensity -->
+          <fieldset>
+            <legend class="mb-2 text-sm font-medium text-ink">Drinker intensity</legend>
+            <div class="grid grid-cols-3 gap-1 rounded-lg border border-hairline bg-canvas-soft p-1">
+              {[
+                { v: 'light', label: 'Light' },
+                { v: 'moderate', label: 'Moderate' },
+                { v: 'heavy', label: 'Heavy' },
+              ].map((it) => (
+                <label class="cursor-pointer">
+                  <input type="radio" name="intensity" value={it.v} checked={inputs.intensity === it.v} class="peer sr-only" />
+                  <span class="block rounded-md px-2 py-1.5 text-center text-sm font-medium text-body transition-colors peer-checked:bg-canvas peer-checked:text-ink peer-checked:shadow-soft peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--ring)]">
+                    {it.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
-          <div class="space-y-3">
-            {[
-              { id: 'beer', label: 'Beer', cls: 'range-beer', val: inputs.mix.beer },
-              { id: 'wine', label: 'Wine', cls: 'range-wine', val: inputs.mix.wine },
-              { id: 'spirits', label: 'Spirits', cls: 'range-spirits', val: inputs.mix.spirits },
-            ].map((s) => (
-              <div>
-                <div class="flex items-center justify-between">
-                  <label for={`mix-${s.id}`} class="text-sm text-body">{s.label}</label>
-                  <output id={`out-${s.id}`} for={`mix-${s.id}`} class="text-sm font-medium tabular-nums text-ink">{s.val}%</output>
+          <!-- Drink mix -->
+          <fieldset>
+            <div class="mb-1 flex items-baseline justify-between">
+              <legend class="text-sm font-medium text-ink">Drink mix</legend>
+              <span id="mix-total" class="font-mono text-xs text-mute">Total 100%</span>
+            </div>
+            <p id="mix-help" class="mb-3 text-xs text-mute">Sliders always reconcile to 100%.</p>
+
+            <div class="space-y-3">
+              {[
+                { id: 'beer', label: 'Beer', cls: 'range-beer', val: inputs.mix.beer },
+                { id: 'wine', label: 'Wine', cls: 'range-wine', val: inputs.mix.wine },
+                { id: 'spirits', label: 'Spirits', cls: 'range-spirits', val: inputs.mix.spirits },
+              ].map((s) => (
+                <div>
+                  <div class="flex items-center justify-between">
+                    <label for={`mix-${s.id}`} class="text-sm text-body">{s.label}</label>
+                    <output id={`out-${s.id}`} for={`mix-${s.id}`} class="text-sm font-medium tabular-nums text-ink">{s.val}%</output>
+                  </div>
+                  <input
+                    id={`mix-${s.id}`} name={`mix-${s.id}`} type="range"
+                    min="0" max="100" step="5" value={s.val}
+                    class={s.cls} aria-describedby="mix-help" aria-valuetext={`${s.val}%`}
+                  />
                 </div>
-                <input
-                  id={`mix-${s.id}`} name={`mix-${s.id}`} type="range"
-                  min="0" max="100" step="5" value={s.val}
-                  class={s.cls} aria-describedby="mix-help" aria-valuetext={`${s.val}%`}
-                />
-              </div>
-            ))}
-          </div>
-        </fieldset>
-
-        <!-- Signature cocktail -->
-        <div>
-          <label class="flex items-center gap-2.5">
-            <input id="sig-toggle" name="sig-toggle" type="checkbox" checked={inputs.signatureCocktail}
-              class="h-4 w-4 rounded border-hairline-strong accent-[var(--ring)]" />
-            <span class="text-sm font-medium text-ink">Add a signature cocktail</span>
-          </label>
-          <div data-group="sig-name" class="mt-3 space-y-3" hidden={!inputs.signatureCocktail}>
-            <div>
-              <label for="sig-name" class="sr-only">Signature cocktail name</label>
-              <input id="sig-name" name="sig-name" type="text" maxlength="60" autocomplete="off"
-                value={inputs.signatureName} placeholder="Name your signature drink…"
-                class="h-11 w-full rounded-md border border-hairline bg-canvas px-3 text-ink focus:border-hairline-strong" />
+              ))}
             </div>
-            <div>
-              <p class="mb-2 text-xs font-medium text-mute">Popular for this event — tap to pick one:</p>
-              <div id="sig-suggestions" class="flex flex-wrap gap-2" set:html={suggestionsHtml}></div>
+          </fieldset>
+
+          <!-- Signature cocktail -->
+          <div>
+            <label class="flex items-center gap-2.5">
+              <input id="sig-toggle" name="sig-toggle" type="checkbox" checked={inputs.signatureCocktail}
+                class="h-4 w-4 rounded border-hairline-strong accent-[var(--ring)]" />
+              <span class="text-sm font-medium text-ink">Add a signature cocktail</span>
+            </label>
+            <div data-group="sig-name" class="mt-3 space-y-3" hidden={!inputs.signatureCocktail}>
+              <div>
+                <label for="sig-name" class="sr-only">Signature cocktail name</label>
+                <input id="sig-name" name="sig-name" type="text" maxlength="60" autocomplete="off"
+                  value={inputs.signatureName} placeholder="Name your signature drink…"
+                  class="h-12 w-full rounded-md border border-hairline bg-canvas px-3 text-ink focus:border-hairline-strong" />
+              </div>
+              <div>
+                <p class="mb-2 text-xs font-medium text-mute">Popular for this event — tap to pick one:</p>
+                <div id="sig-suggestions" class="flex flex-wrap gap-2" set:html={suggestionsHtml}></div>
+              </div>
             </div>
           </div>
         </div>
+      </details>
+
+      <!-- ─── The one primary action ─── -->
+      <div class="mt-6">
+        <button
+          id="calc-btn"
+          type="submit"
+          class="inline-flex h-12 w-full items-center justify-center rounded-pill bg-accent px-6 text-base font-semibold text-on-accent transition-opacity hover:opacity-90"
+        >
+          <span id="calc-btn-label">Calculate</span>
+        </button>
+        <p id="calc-status" hidden role="status" aria-live="polite" class="calc-status mt-2.5 text-center text-sm"></p>
       </div>
     </form>
 
     <!-- ───────────────────────── RESULTS ───────────────────────── -->
-    <aside id="results" class="print-area lg:sticky lg:top-20 lg:self-start" aria-label="Results">
-      <div class="rounded-xl border border-hairline bg-canvas p-5 shadow-card sm:p-6">
-        <!-- Print-only header -->
-        <p class="print-only mb-3 hidden text-lg font-semibold text-ink">How Much Booze — Shopping List</p>
+    <div class="mt-6">
+      <!--
+        Empty state — shown until the first Calculate. A fresh visit always lands
+        here; opening a shared link swaps straight to the results card below.
+      -->
+      <div id="results-empty" class="rounded-xl border border-hairline bg-canvas-soft px-6 py-14 text-center">
+        <p class="text-base font-medium text-ink">Your shopping list will appear here</p>
+        <p class="mx-auto mt-1.5 max-w-xs text-sm text-mute">
+          Enter your party details above and hit Calculate to see exactly what to buy.
+        </p>
+      </div>
 
+      <!-- Results card — populated and revealed by the island after Calculate. -->
+      <aside
+        id="results"
+        hidden
+        tabindex="-1"
+        aria-label="Your shopping list"
+        class="scroll-mt-24 rounded-xl border border-hairline bg-canvas p-6 shadow-card sm:p-7"
+      >
+        <h2 class="sr-only">Your results</h2>
         <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <div>
             <p class="font-mono text-xs uppercase tracking-wide text-mute">Total drinks needed</p>
             <p class="mt-1 text-5xl font-semibold tracking-tight text-ink tabular-nums" aria-live="polite">
-              <span id="out-total">{num(result.breakdown.totalDrinks)}</span>
+              <span id="out-total"></span>
             </p>
           </div>
-          <p id="out-summary" class="text-sm text-body">{summary}</p>
+          <p id="out-summary" class="text-sm text-body"></p>
         </div>
-        <p id="out-formula" class="mt-3 rounded-md bg-canvas-soft px-3 py-2 text-xs text-body">{result.formula}</p>
+        <p id="out-formula" class="mt-3 rounded-md bg-canvas-soft px-3 py-2 text-xs text-body"></p>
 
         <!-- Breakdown -->
         <div class="mt-6">
           <h3 class="mb-2 text-sm font-semibold text-ink">By category</h3>
-          <div id="breakdown" class="grid grid-cols-2 gap-2" set:html={breakdownHtml}></div>
+          <div id="breakdown" class="grid grid-cols-2 gap-2"></div>
         </div>
 
-        <!-- Shopping list (hero) -->
+        <!-- Shopping list -->
         <div class="mt-6">
           <h3 class="mb-1 text-sm font-semibold text-ink">Shopping list</h3>
           <p class="mb-2 text-xs text-mute">Rounded up to what stores actually sell.</p>
-          <ul id="shopping-list" set:html={listHtml}></ul>
+          <ul id="shopping-list"></ul>
         </div>
 
         <!-- Keg comparison -->
-        <div id="keg" set:html={kegHtml}></div>
+        <div id="keg"></div>
 
         <!-- Cost -->
         <div class="mt-5 flex items-baseline justify-between border-t border-hairline pt-4">
           <span class="text-sm font-medium text-ink">Estimated cost</span>
-          <span class="text-lg font-semibold text-ink tabular-nums">
-            <span id="out-cost">{money(result.estCostLow)}–{money(result.estCostHigh)}</span>
-          </span>
+          <span class="text-lg font-semibold text-ink tabular-nums"><span id="out-cost"></span></span>
         </div>
         <p class="mt-1 text-right text-xs text-mute">Rough estimate — prices vary by region &amp; brand.</p>
 
         <!-- Actions -->
-        <div class="no-print mt-5 grid grid-cols-3 gap-2">
+        <div class="mt-5 grid grid-cols-3 gap-2">
           <button id="copy-btn" type="button"
             class="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-sm font-medium text-on-accent transition-opacity hover:opacity-90">
             Copy list
@@ -243,8 +283,18 @@ const N = LIMITS.nonDrinkers;
           </button>
         </div>
         <p id="action-status" class="mt-2 h-4 text-center text-xs text-link" role="status" aria-live="polite"></p>
-      </div>
-    </aside>
+      </aside>
+    </div>
+  </div>
+
+  <!--
+    Print-only shopping sheet. Hidden on screen (.print-sheet → display:none),
+    revealed and laid out for paper in global.css @media print. The client
+    rebuilds it from the calculated result; before any Calculate it carries a
+    short placeholder so a stray browser print is never blank.
+  -->
+  <div id="print-sheet" class="print-sheet" aria-hidden="true">
+    <p class="print-empty">Calculate your shopping list first, then print.</p>
   </div>
 </section>
 

@@ -1,13 +1,36 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
-import sitemap from '@astrojs/sitemap';
+import sitemap, { ChangeFreqEnum } from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
+
+const SITE = 'https://howmuchbooze.com';
+
+// Error pages are noindex and must never reach crawlers, so keep them out of the
+// generated sitemap. (Astro builds both to flat files: /404.html and /500.html.)
+const SITEMAP_EXCLUDE = ['/404', '/500', '/error'];
 
 // https://astro.build/config
 export default defineConfig({
   // Canonical origin — used for sitemap, canonical links, OG/Twitter URLs.
-  site: 'https://howmuchbooze.com',
-  integrations: [sitemap()],
+  site: SITE,
+  integrations: [
+    sitemap({
+      // Drop the noindex error routes; normalise so /500, /500/ and /404.html all match.
+      filter: (page) => {
+        const path = new URL(page).pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+        return !SITEMAP_EXCLUDE.includes(path);
+      },
+      // Per-page hints: the homepage leads, every other page sits a notch below.
+      // No lastmod on purpose — this project doesn't tie page dates to the build
+      // (see the legal "last updated" note in src/config/content.ts). changefreq
+      // and priority are advisory; Google ignores them, but other crawlers read them.
+      serialize(item) {
+        item.changefreq = ChangeFreqEnum.MONTHLY;
+        item.priority = item.url === `${SITE}/` ? 1.0 : 0.7;
+        return item;
+      },
+    }),
+  ],
   vite: {
     plugins: [tailwindcss()],
   },

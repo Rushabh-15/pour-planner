@@ -12,23 +12,13 @@ const { copy = HERO.home } = Astro.props;
 ---
 
 <section class="no-print relative overflow-hidden">
-  <div class="mesh pointer-events-none absolute inset-x-0 top-0 -z-0 h-[460px] opacity-70" aria-hidden="true"></div>
-  <div class="relative mx-auto max-w-3xl px-4 pb-12 pt-16 text-center sm:px-6 sm:pt-20">
+  <div class="mesh pointer-events-none absolute inset-x-0 top-0 -z-0 h-[400px] opacity-70" aria-hidden="true"></div>
+  <div class="relative mx-auto max-w-3xl px-4 pb-8 pt-16 text-center sm:px-6 sm:pt-20">
     <p class="font-mono text-xs uppercase tracking-wide text-mute">{copy.eyebrow}</p>
     <h1 class="mt-4 text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl sm:leading-[1.05]">
       {copy.title}
     </h1>
     <p class="mx-auto mt-5 max-w-xl text-lg text-body">{copy.subhead}</p>
-    <div class="mt-8 flex flex-wrap justify-center gap-3">
-      <a href="#calculator"
-        class="inline-flex h-12 items-center rounded-pill bg-accent px-6 text-base font-medium text-on-accent transition-opacity hover:opacity-90">
-        Start calculating
-      </a>
-      <a href="/#how-it-works"
-        class="inline-flex h-12 items-center rounded-pill border border-hairline bg-canvas px-6 text-base font-medium text-ink transition-colors hover:bg-canvas-soft-2">
-        How it works
-      </a>
-    </div>
     <p class="mt-5 text-xs text-mute">No account · works on your phone · results shareable by link</p>
   </div>
 </section>

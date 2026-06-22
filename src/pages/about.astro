@@ -1,0 +1,99 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHero from '../components/PageHero.astro';
+import { PAGE } from '../config/content';
+
+// Shared prose classes (kept as literals so the Tailwind v4 scanner picks them up).
+const h2 = 'text-2xl font-semibold tracking-tight text-ink';
+const p = 'mt-4 text-body leading-relaxed';
+const sec = 'mt-12';
+const link = 'font-medium text-link underline underline-offset-2 hover:opacity-80';
+---
+
+<Layout
+  title={PAGE.about.title}
+  ogTitle={PAGE.about.ogTitle}
+  description={PAGE.about.description}
+  webApp={false}
+>
+  <main id="main" tabindex="-1">
+    <PageHero
+      eyebrow="About"
+      title="About How Much Booze"
+      lead="How Much Booze is a free party and wedding alcohol calculator. Tell it your guest count and how long the event runs, and it turns that into an exact shopping list you can take to the store."
+    >
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a
+          href="/#calculator"
+          class="inline-flex h-11 items-center rounded-pill bg-accent px-5 text-sm font-medium text-on-accent transition-opacity hover:opacity-90"
+        >
+          Open the calculator
+        </a>
+        <a
+          href="/wedding-alcohol-calculator/"
+          class="inline-flex h-11 items-center rounded-pill border border-hairline bg-canvas px-5 text-sm font-medium text-ink transition-colors hover:bg-canvas-soft-2"
+        >
+          Wedding calculator
+        </a>
+      </div>
+    </PageHero>
+
+    <div class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+      <section>
+        <h2 class={h2}>What it does</h2>
+        <p class={p}>
+          How Much Booze turns a guest count into a real shopping list. Instead of stopping at
+          “you need 220 drinks,” it rounds up to what stores actually sell — cases and 12-packs of
+          beer, 750&nbsp;ml bottles and cases of wine, fifths and 1.75&nbsp;L handles of spirits,
+          kegs, bags of ice and cups. When the list looks right, you can copy, print or share it by
+          link.
+        </p>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>Why we built it</h2>
+        <p class={p}>
+          Most people planning a party either overspend on alcohol that sits in the garage for
+          months, or run dry an hour before the night ends. We wanted a faster, calmer way to plan:
+          enter a few numbers, get a sensible list, nudge the beer / wine / spirits mix to match
+          your crowd, and move on.
+        </p>
+        <p class={p}>
+          It is free, works on your phone, and needs no sign-up. Your inputs stay in your browser —
+          there is no account to create and nothing for us to store.
+        </p>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>How the numbers work</h2>
+        <p class={p}>
+          The estimates are built on standard US serving sizes — a 12&nbsp;oz beer, a 5&nbsp;oz glass
+          of wine and a 1.5&nbsp;oz shot of spirits each count as one drink — and the
+          event-planning rules of thumb most bartenders use, like roughly one drink per guest per
+          hour with a buffer so you do not run out. Every event drinks differently, so treat the
+          output as a smart starting point and tune it to your guests. The
+          <a class={link} href="/#guide">guide</a> and <a class={link} href="/#faq">FAQ</a> walk
+          through the math in more detail.
+        </p>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>The story</h2>
+        {/* PLACEHOLDER — add your brand story / founder note here. A sentence or two on who is
+            behind How Much Booze and why you made it goes a long way. Replace the bracketed line
+            below with your own copy. */}
+        <p class={`${p} text-mute`}>
+          [Brand story / founder note — add yours here.]
+        </p>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>Get in touch</h2>
+        <p class={p}>
+          Have feedback, a feature idea, or a number that looks off? We would love to hear it —
+          <a class={link} href="/contact/">contact us</a>.
+        </p>
+      </section>
+    </div>
+  </main>
+</Layout>

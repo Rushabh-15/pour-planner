@@ -10,7 +10,7 @@ const rules = [
   `About ${DRINKS.firstHour.moderate} drinks in the first hour, then ${DRINKS.laterHour.moderate} per hour after (moderate drinkers).`,
   `A ${Math.round(DRINKS.buffer * 100)}% safety buffer is added so you don’t run out.`,
   `Light and heavy drinkers scale that rate down or up.`,
-  `Ice: about ${PACK.iceLbsPerGuest} lb per guest. Cups: about ${PACK.cupsPerGuest} per guest.`,
+  `Ice: about ${PACK.iceLbsPerGuest} lb per guest, plus ${PACK.iceLbsPerCocktail} lb per cocktail. Cups: about ${PACK.cupsPerGuest} per guest.`,
   `Non-drinkers get soft drinks each hour, and there’s bottled water for everyone.`,
 ];
 

@@ -1,8 +1,12 @@
 /**
  * Integration test for the interactive island. Loads the built HTML into
  * happy-dom, executes the bundled client controller against it, and simulates
- * real user interactions to confirm live updates, slider reconciliation, mode
- * switching, presets and the copy action all work.
+ * real user interactions to confirm the EXPLICIT-CALCULATE flow:
+ *   • a fresh load pre-calculates nothing (empty state),
+ *   • Calculate reads the current values and reveals that result,
+ *   • editing an input marks the result stale without auto-updating,
+ *   • Customize is collapsed by default, sliders reconcile, presets apply,
+ *   • a shared link (URL params) restores its inputs AND shows their result.
  *
  *   npm run build && node scripts/test-dom.mjs
  */
@@ -18,7 +22,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(join(root, 'dist', 'index.html'), 'utf-8');
 const bodyInner = html.match(/<body[^>]*>([\s\S]*)<\/body>/)[1];
 
-// Bundle the client controller as an IIFE we can run inside the happy-dom context.
+// Bundle the client controller as an IIFE we can run inside a happy-dom context.
 const bundled = (
   await build({
     entryPoints: [join(root, 'src/scripts/calculator.ts')],
@@ -31,97 +35,140 @@ const bundled = (
   })
 ).outputFiles[0].text;
 
-const window = new Window({ url: 'https://howmuchbooze.com/' });
-const document = window.document;
-document.body.innerHTML = bodyInner;
-
-// Run the controller with the happy-dom window as its global scope.
-vm.createContext(window);
-vm.runInContext(bundled, window);
-
-const $ = (id) => document.getElementById(id);
-const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true }));
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-// Emulate native radio-group exclusivity (browsers uncheck siblings on click;
-// happy-dom doesn't when .checked is set programmatically).
-const selectRadio = (name, value) => {
-  for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.checked = r.value === value;
-  fire(document.querySelector(`input[name="${name}"][value="${value}"]`), 'change');
-};
-
 let pass = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); console.log('  ✓', msg); pass++; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// 1. Island hydrated and rendered the default result.
-const total0 = $('out-total').textContent.trim();
-ok(total0 === '220', `initial render shows default total (got ${total0})`);
-ok($('shopping-list').querySelectorAll('li').length >= 6, 'shopping list rendered with items');
+/** Fresh happy-dom window with the island booted against the built body. */
+function mount(url) {
+  const window = new Window({ url });
+  window.document.body.innerHTML = bodyInner;
+  vm.createContext(window);
+  vm.runInContext(bundled, window);
+  return window;
+}
 
-// 2. Changing guests updates results live.
-$('guests').value = '100';
-fire($('guests'), 'input');
-const total1 = Number($('out-total').textContent.replace(/,/g, ''));
-ok(total1 > 220, `more guests → more drinks (220 → ${total1})`);
+// ════════════════════════ A. Fresh visit (no URL params) ════════════════════════
+{
+  const window = mount('https://howmuchbooze.com/');
+  const document = window.document;
+  const $ = (id) => document.getElementById(id);
+  const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true }));
 
-// 3. Mix sliders reconcile to 100%.
-$('mix-beer').value = '80';
-fire($('mix-beer'), 'input');
-const b = Number($('mix-beer').value), w = Number($('mix-wine').value), s = Number($('mix-spirits').value);
-ok(b + w + s === 100, `sliders reconcile to 100 (got ${b}+${w}+${s})`);
-ok($('out-beer').textContent.trim() === '80%', 'beer output label updated to 80%');
-ok($('preset').value === 'custom', 'manual mix flips preset to Custom');
+  console.log('Fresh visit:');
 
-// 4. Quick mode hides the advanced controls.
-selectRadio('mode', 'quick');
-ok(document.querySelector('[data-group="advanced"]').hidden === true, 'Quick mode hides advanced controls');
+  // 1. Nothing is pre-calculated — empty state shown, results hidden.
+  ok($('results').hidden === true, 'fresh load hides the results card (nothing pre-calculated)');
+  ok($('results-empty').hidden === false, 'fresh load shows the empty placeholder');
+  ok($('out-total').textContent.trim() === '', 'fresh load renders no total');
 
-// 5. Applying a preset updates duration + mix.
-selectRadio('mode', 'custom');
-$('preset').value = 'gameday';
-fire($('preset'), 'change');
-ok(Number($('mix-beer').value) === 75, `Game day preset sets beer-heavy mix (got ${$('mix-beer').value})`);
-ok($('hours').value === '4', 'preset set duration to 4h');
+  // 2. Customize (all the secondary controls) is collapsed by default.
+  ok($('customize').open === false, 'Customize is collapsed by default');
 
-// 6. Build mode auto-enables the signature cocktail + name field.
-selectRadio('mode', 'build');
-ok($('sig-toggle').checked === true, 'Build mode enables signature cocktail');
-ok(document.querySelector('[data-group="sig-name"]').hidden === false, 'Build mode reveals the name field');
+  // 3. Editing before any Calculate neither computes nor shows a stale cue.
+  $('guests').value = '120';
+  fire($('guests'), 'input');
+  ok($('results').hidden === true, 'editing before Calculate does not reveal results');
+  ok($('calc-status').hidden === true, 'no stale cue before the first Calculate');
 
-// 6b. Event-specific cocktail suggestions render and are click-to-fill.
-// Preset is still Game day from check #5, so its 5 suggestions should show.
-const chips = document.querySelectorAll('#sig-suggestions [data-cocktail]');
-ok(chips.length === 5, `5 cocktail suggestions render for the event (got ${chips.length})`);
-const wantCocktail = chips[0].getAttribute('data-cocktail');
-chips[0].dispatchEvent(new window.Event('click', { bubbles: true }));
-ok($('sig-name').value === wantCocktail, `clicking a suggestion fills the name (got "${$('sig-name').value}")`);
+  // 4. Calculate reads the CURRENT values and reveals that exact result.
+  $('guests').value = '50';
+  $('hours').value = '4';
+  fire($('calc-form'), 'submit');
+  ok($('results').hidden === false, 'Calculate reveals the results card');
+  ok($('results-empty').hidden === true, 'Calculate hides the empty placeholder');
+  const total50 = Number($('out-total').textContent.replace(/,/g, ''));
+  ok(total50 > 0, `result reflects the entered values (50 guests, 4h → ${total50} drinks)`);
+  ok($('shopping-list').querySelectorAll('li').length >= 6, 'shopping list rendered with items');
 
-// 7. Empty/zero guests degrades gracefully (no NaN).
-$('guests').value = '0';
-fire($('guests'), 'input');
-ok($('out-total').textContent.trim() === '0', 'zero guests → 0 total, no NaN');
-ok(!/NaN/.test($('shopping-list').textContent), 'no NaN in shopping list');
+  // 5. Changing an input marks the result stale WITHOUT auto-updating it.
+  $('guests').value = '200';
+  fire($('guests'), 'input');
+  ok($('calc-status').hidden === false, 'changing an input shows the recalculate cue');
+  ok($('calc-status').dataset.kind === 'stale', 'cue is styled as the stale (amber) kind');
+  ok($('calc-btn-label').textContent.trim() === 'Recalculate', 'button label switches to Recalculate');
+  ok(Number($('out-total').textContent.replace(/,/g, '')) === total50, 'results do NOT auto-update on input change');
 
-// 8. Copy uses the clipboard with the shopping-list text.
-$('guests').value = '50';
-fire($('guests'), 'input');
-let copied = '';
-Object.defineProperty(window.navigator, 'clipboard', {
-  configurable: true,
-  value: { writeText: async (t) => { copied = t; } },
-});
-$('copy-btn').dispatchEvent(new window.Event('click', { bubbles: true }));
-await wait(20);
-ok(/Shopping List/i.test(copied) && /SHOPPING LIST/.test(copied), 'Copy writes the list to clipboard');
+  // 6. Recalculate uses the new values and clears the cue.
+  fire($('calc-form'), 'submit');
+  const total200 = Number($('out-total').textContent.replace(/,/g, ''));
+  ok(total200 > total50, `Recalculate uses the new values (${total50} → ${total200})`);
+  ok($('calc-status').hidden === true, 'cue clears after recalculating');
+  ok($('calc-btn-label').textContent.trim() === 'Calculate', 'button label returns to Calculate');
 
-// 9. URL stays in sync for sharing (debounced ~250ms).
-await wait(350);
-ok(/[?&]g=50\b/.test(window.location.search), `URL reflects state for sharing (${window.location.search})`);
+  // 7. URL mirrors exactly the displayed result for sharing.
+  ok(/[?&]g=200\b/.test(window.location.search), `URL reflects the shown result (${window.location.search})`);
 
-// 10. Multi-page: the wedding landing page is generated with its own defaults + JSON-LD.
-const weddingHtml = readFileSync(join(root, 'dist', 'wedding-alcohol-calculator', 'index.html'), 'utf-8');
-ok(/data-default-preset="wedding"/.test(weddingHtml), 'wedding page seeds the calculator with the Wedding event');
-ok(/Wedding Alcohol Calculator/.test(weddingHtml) && /"@type":"FAQPage"/.test(weddingHtml),
-   'wedding page has its H1 + FAQPage JSON-LD');
+  // 8. Mix sliders still reconcile to 100% (inside Customize).
+  $('mix-beer').value = '80';
+  fire($('mix-beer'), 'input');
+  const b = Number($('mix-beer').value), w = Number($('mix-wine').value), s = Number($('mix-spirits').value);
+  ok(b + w + s === 100, `sliders reconcile to 100 (got ${b}+${w}+${s})`);
+  ok($('out-beer').textContent.trim() === '80%', 'beer output label updated to 80%');
+  ok($('preset').value === 'custom', 'manual mix flips preset to Custom');
+
+  // 9. Applying a preset updates duration + mix but does NOT calculate.
+  $('preset').value = 'gameday';
+  fire($('preset'), 'change');
+  ok($('hours').value === '4', 'preset set duration to 4h');
+  ok(Number($('mix-beer').value) === 66, `Game day (Heavy) sets a beer-led, spirits-leaning mix (beer got ${$('mix-beer').value})`);
+  ok($('calc-status').hidden === false, 'applying a preset marks the result stale');
+
+  // 10. Signature suggestions render and are click-to-fill (live, not gated by Calculate).
+  $('sig-toggle').checked = true;
+  fire($('sig-toggle'), 'change');
+  ok(document.querySelector('[data-group="sig-name"]').hidden === false, 'enabling the signature reveals the name field');
+  const chips = document.querySelectorAll('#sig-suggestions [data-cocktail]');
+  ok(chips.length === 5, `5 cocktail suggestions render for the event (got ${chips.length})`);
+  const want = chips[0].getAttribute('data-cocktail');
+  chips[0].dispatchEvent(new window.Event('click', { bubbles: true }));
+  ok($('sig-name').value === want, `clicking a suggestion fills the name (got "${$('sig-name').value}")`);
+
+  // 11. Calculate with zero guests is rejected with a hint, not a zero-result card.
+  $('guests').value = '0';
+  fire($('calc-form'), 'submit');
+  ok($('calc-status').dataset.kind === 'error', 'zero guests → validation hint (no zero result)');
+  ok(Number($('out-total').textContent.replace(/,/g, '')) === total200, 'rejected Calculate leaves the prior result untouched');
+
+  // 12. Copy writes the shopping-list text to the clipboard (after a real calc).
+  $('guests').value = '50';
+  fire($('calc-form'), 'submit');
+  let copied = '';
+  Object.defineProperty(window.navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (t) => { copied = t; } },
+  });
+  $('copy-btn').dispatchEvent(new window.Event('click', { bubbles: true }));
+  await wait(20);
+  ok(/SHOPPING LIST/.test(copied), 'Copy writes the list to the clipboard');
+
+  await window.happyDOM?.close?.();
+}
+
+// ═══════════════ B. Shared link (URL params) restores inputs AND shows result ═══════════════
+{
+  const window = mount('https://howmuchbooze.com/?g=80&h=4&e=birthday&m=c&i=m&b=50&w=30&s=20&n=0&c=0');
+  const document = window.document;
+  const $ = (id) => document.getElementById(id);
+
+  console.log('Shared link:');
+  ok($('results').hidden === false, 'shared link shows results on load (no empty state)');
+  ok($('results-empty').hidden === true, 'shared link hides the empty placeholder');
+  ok($('guests').value === '80', 'shared link restores the guest count (no fall-back to defaults)');
+  ok($('out-total').textContent.replace(/,/g, '') === '440',
+     `shared link shows the shared result (got ${$('out-total').textContent})`);
+  ok($('calc-status').hidden === true, 'a restored plan is not marked stale');
+
+  await window.happyDOM?.close?.();
+}
+
+// ═══════════════ C. Multi-page: the wedding landing page builds with its own seed + JSON-LD ═══════════════
+{
+  console.log('Wedding page:');
+  const weddingHtml = readFileSync(join(root, 'dist', 'wedding-alcohol-calculator', 'index.html'), 'utf-8');
+  ok(/data-default-preset="wedding"/.test(weddingHtml), 'wedding page seeds the calculator with the Wedding event');
+  ok(/Wedding Alcohol Calculator/.test(weddingHtml) && /"@type":"FAQPage"/.test(weddingHtml),
+     'wedding page keeps its H1 + FAQPage JSON-LD');
+}
 
 console.log(`\n${pass} interaction checks passed.`);
-await window.happyDOM?.close?.();

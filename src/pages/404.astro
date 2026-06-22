@@ -1,0 +1,58 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHero from '../components/PageHero.astro';
+
+// Astro builds this page to /404.html. Static hosts (Cloudflare Pages, Netlify,
+// GitHub Pages, …) automatically serve it for any URL that doesn't match a
+// route — no host config required. noindex keeps it out of search results.
+
+// Shared prose classes (literals so the Tailwind v4 scanner picks them up).
+const link = 'font-medium text-link underline underline-offset-2 hover:opacity-80';
+const btnPrimary =
+  'inline-flex h-11 items-center rounded-pill bg-accent px-5 text-sm font-medium text-on-accent transition-opacity hover:opacity-90';
+const btnSecondary =
+  'inline-flex h-11 items-center rounded-pill border border-hairline bg-canvas px-5 text-sm font-medium text-ink transition-colors hover:bg-canvas-soft-2';
+---
+
+<Layout
+  title="Page Not Found (404) | How Much Booze"
+  ogTitle="Page not found — How Much Booze"
+  description="That page wandered off. Head back to the free party & wedding alcohol calculator."
+  webApp={false}
+  noindex={true}
+>
+  <main id="main" tabindex="-1">
+    <PageHero
+      eyebrow="Error 404"
+      title="This page wandered off"
+      lead="We couldn’t find that page — the link may be broken or the page may have moved. No worries, the calculator’s still pouring."
+    >
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href="/#calculator" class={btnPrimary}>Back to the calculator</a>
+        <a href="/" class={btnSecondary}>Go to homepage</a>
+      </div>
+    </PageHero>
+
+    <div class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+      <h2 class="text-2xl font-semibold tracking-tight text-ink">Try one of these</h2>
+      <ul class="mt-6 space-y-5">
+        <li>
+          <a class={link} href="/#calculator">Party alcohol calculator</a>
+          <p class="mt-1 text-sm text-mute">Guests and hours in, a full shopping list out.</p>
+        </li>
+        <li>
+          <a class={link} href="/wedding-alcohol-calculator/">Wedding alcohol calculator</a>
+          <p class="mt-1 text-sm text-mute">Size the bar for your reception.</p>
+        </li>
+        <li>
+          <a class={link} href="/about/">About</a>
+          <p class="mt-1 text-sm text-mute">What this tool does and why we built it.</p>
+        </li>
+        <li>
+          <a class={link} href="/contact/">Contact</a>
+          <p class="mt-1 text-sm text-mute">Spotted a bug or a number that looks off? Tell us.</p>
+        </li>
+      </ul>
+    </div>
+  </main>
+</Layout>

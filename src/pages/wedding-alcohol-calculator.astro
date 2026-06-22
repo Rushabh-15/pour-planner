@@ -1,10 +1,8 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import Header from '../components/Header.astro';
 import Hero from '../components/Hero.astro';
 import Calculator from '../components/Calculator.astro';
 import Faq from '../components/Faq.astro';
-import Footer from '../components/Footer.astro';
 import { PAGE, HERO, WEDDING_FAQ } from '../config/content';
 ---
 
@@ -13,8 +11,8 @@ import { PAGE, HERO, WEDDING_FAQ } from '../config/content';
   ogTitle={PAGE.wedding.ogTitle}
   description={PAGE.wedding.description}
   faqItems={WEDDING_FAQ}
+  skipLabel="Skip to calculator"
 >
-  <Header />
   <main id="main" tabindex="-1" class="scroll-mt-20">
     <Hero copy={HERO.wedding} />
     <Calculator presetId="wedding" />
@@ -70,5 +68,4 @@ import { PAGE, HERO, WEDDING_FAQ } from '../config/content';
 
     <Faq items={WEDDING_FAQ} eyebrow="Wedding FAQ" title="Wedding alcohol calculator FAQ" />
   </main>
-  <Footer />
 </Layout>

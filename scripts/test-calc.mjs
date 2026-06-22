@@ -13,8 +13,9 @@ const testSrc = `
 import assert from 'node:assert';
 import { calculate } from './src/lib/calculator.ts';
 import { decode, encode, normalizeMix, sanitizeInputs } from './src/lib/url.ts';
-import { defaultInputs, inputsForPreset } from './src/config/calculator.config.ts';
-import { cocktailsForPreset } from './src/config/cocktails.config.ts';
+import { defaultInputs, inputsForPreset, mixForIntensity, PRESETS } from './src/config/calculator.config.ts';
+import { cocktailsForPreset, usesCitrus } from './src/config/cocktails.config.ts';
+import { renderBreakdown, kegSummary } from './src/lib/render.ts';
 
 let pass = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); console.log('  ✓', msg); pass++; };
@@ -76,6 +77,52 @@ ok(wed.preset === 'wedding' && wed.signatureCocktail === true && wed.hours === 5
 ok(cocktailsForPreset('wedding').length === 5 && cocktailsForPreset('wedding')[0] === 'Margarita', 'wedding suggestions = 5, first is Margarita');
 ok(cocktailsForPreset('gameday').includes('Michelada'), 'game day suggestions include Michelada');
 ok(cocktailsForPreset('custom').length === 5, 'custom event falls back to 5 default cocktails');
+
+// 12. Ice line: the stated rule reproduces the shown total (no drift).
+const ice = calculate({ ...defaultInputs(), preset: 'nye', guests: 40, hours: 5, intensity: 'heavy', mix: { beer: 25, wine: 40, spirits: 35 } });
+const iceItem = ice.shopping.find((i) => i.category === 'ice');
+ok(/1\\.5 lb\\/guest \\+ 0\\.25 lb\\/cocktail/.test(iceItem.detail), 'ice detail states both factors (got: ' + iceItem.detail + ')');
+const statedIce = Math.ceil(40 * 1.5 + ice.breakdown.cocktails * 0.25);
+ok(iceItem.detail.includes(statedIce + ' lb'), 'ice stated lb = guests×1.5 + cocktails×0.25 = ' + statedIce);
+
+// 13. Non-citrus signature (Espresso Martini) buys less citrus than a citrus one.
+const baseCk = { ...defaultInputs(), preset: 'cocktail', guests: 30, hours: 3, mix: { beer: 20, wine: 35, spirits: 45 }, signatureCocktail: true };
+const citrusSig = calculate({ ...baseCk, signatureName: 'Margarita' });
+const noCitrusSig = calculate({ ...baseCk, signatureName: 'Espresso Martini' });
+const cz = (r) => r.shopping.find((i) => i.category === 'garnish')?.estCost ?? 0;
+ok(cz(noCitrusSig) < cz(citrusSig), 'Espresso Martini signature buys less citrus than Margarita');
+ok(noCitrusSig.shopping.find((i) => i.category === 'garnish').detail.includes('no citrus'), 'garnish note explains the no-citrus signature');
+ok(!usesCitrus('Espresso Martini') && usesCitrus('Margarita'), 'usesCitrus: espresso martini = false, margarita = true');
+
+// 14. More non-drinkers → more water AND more soft drinks (same guest count).
+const w0 = calculate({ ...defaultInputs(), guests: 20, hours: 3, nonDrinkers: 0 });
+const w10 = calculate({ ...defaultInputs(), guests: 20, hours: 3, nonDrinkers: 10 });
+ok(w10.breakdown.waters > w0.breakdown.waters, 'non-drinkers raise water');
+ok(w10.breakdown.softDrinks > w0.breakdown.softDrinks, 'non-drinkers raise soft drinks');
+
+// 15. Keg comparison is fair: savings never exceeds the cans cost; fields present.
+const kegBig = calculate({ ...defaultInputs(), preset: 'bbq', guests: 50, hours: 4, mix: { beer: 70, wine: 15, spirits: 15 } });
+const kc = kegBig.kegComparison;
+ok(kc && typeof kc.overflow === 'number' && typeof kc.remainder === 'number', 'keg comparison carries overflow + remainder');
+ok(kc.savings <= kc.cansCost, 'keg savings never exceeds the cans cost (fair), got ' + kc.savings + ' vs ' + kc.cansCost);
+ok(kegSummary(kc).length > 0, 'kegSummary renders a sentence');
+
+// 16. Empty (hours 0) → breakdown shows nothing, not stray water/soft.
+const z0 = calculate({ ...defaultInputs(), guests: 40, hours: 0 });
+ok(z0.empty === true, 'hours 0 → empty');
+ok(/Nothing to pour yet/.test(renderBreakdown(z0)), 'empty → breakdown shows nothing, not stray water');
+
+// 17. Drinker intensity reshapes the mix from the Moderate baseline (totals 100).
+const bdayBase = PRESETS.find((p) => p.id === 'birthday').mix; // 45/30/25
+const mMod = mixForIntensity(bdayBase, 'moderate');
+ok(mMod.beer === bdayBase.beer && mMod.wine === bdayBase.wine && mMod.spirits === bdayBase.spirits, 'Moderate = baseline unchanged');
+const mHeavy = mixForIntensity(bdayBase, 'heavy');
+const mLight = mixForIntensity(bdayBase, 'light');
+ok(mHeavy.spirits > mMod.spirits && mLight.spirits < mMod.spirits, 'Heavy leans to spirits, Light away (H/M/L spirits ' + mHeavy.spirits + '/' + mMod.spirits + '/' + mLight.spirits + ')');
+ok([mHeavy, mLight].every((m) => m.beer + m.wine + m.spirits === 100), 'reshaped mixes total 100');
+// And it flows through preset seeding: Game day defaults to Heavy → spirits-leaning.
+const gd = inputsForPreset('gameday');
+ok(gd.mix.spirits > PRESETS.find((p) => p.id === 'gameday').mix.spirits, 'Game day (Heavy default) seeds a spirits-leaning mix (got ' + gd.mix.spirits + ')');
 
 console.log('\\n' + pass + ' checks passed.');
 `;

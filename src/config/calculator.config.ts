@@ -32,6 +32,15 @@ export const DEFAULT_MIX: DrinkMix = { beer: 50, wine: 30, spirits: 20 };
 /** Suggested red/white split for wine (informational note only). */
 export const WINE_SPLIT = { red: 0.5, white: 0.5 } as const;
 
+/**
+ * Percentage points the beer/wine/spirits mix shifts with drinker intensity.
+ * Each preset's configured `mix` is the MODERATE baseline; Heavy moves this many
+ * points into spirits (a stronger, more cocktail-forward crowd) and Light moves
+ * them back out into beer + wine. The points are taken from / given to beer and
+ * wine in proportion to their split, then renormalized to total 100%.
+ */
+export const INTENSITY_MIX_SHIFT = 10;
+
 // ─────────────────────────────────────────────────────────────────────────
 // Non-alcoholic consumption
 // ─────────────────────────────────────────────────────────────────────────
@@ -47,6 +56,13 @@ export const SOFT = {
   waterPerGuestPerHour: 1,
   /** Floor: at least this many water servings per guest, any duration. */
   waterMinPerGuest: 1,
+  /**
+   * Extra water per non-drinker per hour, on top of the per-guest base. Non-
+   * drinkers and designated drivers reach for water/soda instead of alcohol, so
+   * more of them raises the water (and soft-drink) total. Keeps non-drinkers at
+   * ~1.5 cups/hr — still inside the 1–2 cups/guest/hr guidance.
+   */
+  waterExtraPerNonDrinkerPerHour: 0.5,
   /** Share of guests assumed to skip alcohol when the host hasn't set a count. */
   typicalNonDrinkerShare: 0.2,
 } as const;
@@ -195,6 +211,39 @@ export const PRESETS: Preset[] = [
 export const DEFAULT_PRESET: Exclude<PresetId, 'custom'> = 'birthday';
 
 /**
+ * Reshape a baseline (Moderate) mix for a drinker intensity. Heavy leans the mix
+ * toward spirits, Light toward beer + wine, by INTENSITY_MIX_SHIFT points (taken
+ * from / given to beer and wine in proportion to their split); Moderate returns
+ * the baseline unchanged. Always returns whole percentages that total 100.
+ *
+ * Pure + shared so the server first paint, the live sliders and the preset/
+ * intensity handlers all derive the exact same mix from one rule.
+ */
+export function mixForIntensity(base: DrinkMix, intensity: Intensity): DrinkMix {
+  const shift =
+    intensity === 'heavy' ? INTENSITY_MIX_SHIFT : intensity === 'light' ? -INTENSITY_MIX_SHIFT : 0;
+  if (shift === 0) return { ...base };
+  const clamp = (n: number) => Math.min(100, Math.max(0, n));
+  const spirits = clamp(base.spirits + shift);
+  const moved = spirits - base.spirits; // signed amount spirits actually changed by
+  const bw = base.beer + base.wine;
+  const beer = bw > 0 ? clamp(base.beer - moved * (base.beer / bw)) : clamp(-moved / 2);
+  const wine = bw > 0 ? clamp(base.wine - moved * (base.wine / bw)) : clamp(-moved / 2);
+  // Round to whole percents, then fix any ±1 rounding drift on the largest bucket.
+  let rb = Math.round(beer);
+  let rw = Math.round(wine);
+  let rs = Math.round(spirits);
+  const drift = 100 - (rb + rw + rs);
+  if (drift !== 0) {
+    const largest = Math.max(rb, rw, rs);
+    if (largest === rb) rb += drift;
+    else if (largest === rw) rw += drift;
+    else rs += drift;
+  }
+  return { beer: rb, wine: rw, spirits: rs };
+}
+
+/**
  * Build a clean inputs object pre-filled from an event preset. Used for the
  * server-rendered first paint and as each page's default (e.g. the wedding
  * landing page seeds the calculator with the Wedding preset).
@@ -205,14 +254,15 @@ export function inputsForPreset(
   const preset =
     PRESETS.find((p) => p.id === presetId) ?? PRESETS.find((p) => p.id === DEFAULT_PRESET)!;
   return {
-    // Default to Custom Mix so the first paint shows the full tool (sliders,
-    // intensity); Quick mode collapses to just guests + hours when selected.
+    // The Quick/Custom/Build tabs were removed — the calculator always runs in
+    // 'custom' so the live mix + intensity apply. The engine still honours the
+    // legacy 'quick' mode so older shared links keep resolving.
     mode: 'custom',
     guests: LIMITS.guests.default,
     hours: preset.hours,
     preset: preset.id,
     intensity: preset.intensity,
-    mix: { ...preset.mix },
+    mix: mixForIntensity(preset.mix, preset.intensity),
     signatureCocktail: preset.signatureCocktail,
     signatureName: SIGNATURE.defaultName,
     nonDrinkers: LIMITS.nonDrinkers.default,

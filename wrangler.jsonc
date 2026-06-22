@@ -1,0 +1,16 @@
+{
+  // Cloudflare Workers Static Assets config for howmuchbooze.com.
+  // Astro builds flat HTML to ./dist; this Worker serves it directly — no SSR,
+  // no Worker code, no adapter. On the Workers free plan, static-asset requests
+  // are unmetered, so this stays free (matches the project's static constraint).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "howmuchbooze",
+  "compatibility_date": "2026-06-20",
+  "assets": {
+    "directory": "./dist",
+    // Directory-style URLs: /about -> dist/about/index.html (Astro's default).
+    "html_handling": "auto-trailing-slash",
+    // Serve the custom dist/404.html (with a 404 status) for unmatched routes.
+    "not_found_handling": "404-page"
+  }
+}

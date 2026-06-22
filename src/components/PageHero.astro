@@ -1,0 +1,25 @@
+---
+// Content-page hero — the calmer sibling of Hero.astro. Same brand grammar
+// (mono eyebrow → display headline → body lead, with the mesh as the only
+// ornament) but left-aligned and contained for long-form reading pages like
+// About, Privacy, Terms and Contact. An optional default slot renders below the
+// lead for a CTA row when a page wants one.
+interface Props {
+  eyebrow: string;
+  title: string;
+  lead?: string;
+}
+const { eyebrow, title, lead } = Astro.props;
+---
+
+<section class="no-print relative overflow-hidden border-b border-hairline bg-canvas">
+  <div class="mesh pointer-events-none absolute inset-x-0 top-0 -z-0 h-44 opacity-50" aria-hidden="true"></div>
+  <div class="relative mx-auto max-w-3xl px-4 pb-12 pt-16 sm:px-6 sm:pt-20">
+    <p class="font-mono text-xs uppercase tracking-wide text-mute">{eyebrow}</p>
+    <h1 class="mt-3 text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl sm:leading-[1.05]">
+      {title}
+    </h1>
+    {lead && <p class="mt-5 max-w-2xl text-lg text-body">{lead}</p>}
+    <slot />
+  </div>
+</section>

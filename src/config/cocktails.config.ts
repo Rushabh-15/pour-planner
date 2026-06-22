@@ -39,3 +39,28 @@ export function cocktailsForPreset(preset: PresetId): string[] {
     ? DEFAULT_COCKTAILS
     : SIGNATURE_COCKTAILS[preset] ?? DEFAULT_COCKTAILS;
 }
+
+/**
+ * Signature cocktails that use NO citrus fruit (no wedge, twist or juice), so
+ * the shopping list shouldn't buy limes/lemons for them. Matched case- and
+ * spacing-insensitively against the typed signature name. Anything not listed
+ * is assumed to use citrus (most party drinks do — margarita, mojito, mule,
+ * paloma, spritz, etc.), so we never under-buy garnish.
+ *
+ * EDIT FREELY. Keep entries lowercase.
+ */
+export const NO_CITRUS_COCKTAILS: ReadonlySet<string> = new Set([
+  'espresso martini', // coffee beans
+  'manhattan', // brandied cherry
+  'old fashioned', // technically an orange peel, but commonly served with just a cherry
+  'mulled wine', // mulling spices
+  'champagne cocktail', // sugar cube + bitters
+  'white russian',
+  'mudslide',
+  'eggnog',
+]);
+
+/** True when a signature cocktail name uses citrus (the default assumption). */
+export function usesCitrus(name: string): boolean {
+  return !NO_CITRUS_COCKTAILS.has(name.trim().toLowerCase());
+}

@@ -1,0 +1,182 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHero from '../components/PageHero.astro';
+import { PAGE, LEGAL_LAST_UPDATED } from '../config/content';
+import { AFFILIATE_ENABLED } from '../config/affiliate.config';
+import { CONTACT_EMAIL, CONTACT_FORM_ENABLED, CONTACT_FORM_PROVIDER } from '../config/contact.config';
+
+// Shared prose classes (literals so the Tailwind v4 scanner picks them up).
+const h2 = 'text-2xl font-semibold tracking-tight text-ink';
+const p = 'mt-4 text-body leading-relaxed';
+const ul = 'mt-4 list-disc space-y-2 pl-6 text-body marker:text-mute';
+const sec = 'mt-12';
+const link = 'font-medium text-link underline underline-offset-2 hover:opacity-80';
+const mailto = `mailto:${CONTACT_EMAIL}`;
+---
+
+<Layout
+  title={PAGE.privacy.title}
+  ogTitle={PAGE.privacy.ogTitle}
+  description={PAGE.privacy.description}
+  webApp={false}
+>
+  <main id="main" tabindex="-1">
+    <PageHero
+      eyebrow="Privacy"
+      title="Privacy Policy"
+      lead="How Much Booze is built to be private by default: the calculator runs in your browser, and we don’t collect or store what you enter."
+    />
+
+    <div class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+      <p class="text-sm text-mute">Last updated: {LEGAL_LAST_UPDATED}</p>
+      <p class="mt-6 rounded-lg border border-hairline bg-canvas-soft px-4 py-3 text-sm text-mute">
+        This page is a plain-language, informational summary — not legal advice. Please treat it as
+        informational, and review and adapt it to your actual practices and jurisdiction before
+        relying on it.
+      </p>
+
+      <section class={sec}>
+        <h2 class={h2}>The short version</h2>
+        <ul class={ul}>
+          <li>The calculator runs entirely in your browser.</li>
+          <li>There is no account and no sign-up.</li>
+          <li>We do not collect or store the guest counts, hours or other numbers you enter.</li>
+          <li>The site currently uses no cookies and no tracking.</li>
+        </ul>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>How the calculator handles your information</h2>
+        <p class={p}>
+          How Much Booze is a static website with no backend server gathering your inputs. When you
+          enter a guest count, hours, a beer / wine / spirits mix or other details, the math happens
+          locally in your browser and the results are shown only to you.
+        </p>
+        <p class={p}>
+          So that you can bookmark or share a result, the calculator keeps your current entries in
+          the page’s web address (the URL). That information lives in your browser and travels only
+          if you choose to copy or share the link — it is never transmitted to, or stored by, us.
+        </p>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>Cookies and tracking</h2>
+        <p class={p}>
+          The site currently sets no cookies and uses no tracking, advertising or fingerprinting
+          technologies, and we do not build profiles of visitors. If that ever changes, we will
+          describe it in the sections below and update the “Last updated” date above.
+        </p>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>Analytics</h2>
+        <p class={p}>
+          How Much Booze does not currently use any analytics or measurement tools, so no usage data
+          is collected.
+        </p>
+        {/* FILL IN IF ENABLED — Analytics:
+            If you add analytics (e.g. Plausible, Fathom, Google Analytics), describe it here:
+            which tool, what it collects (e.g. anonymised page views, device/browser type, rough
+            location), whether it sets cookies, and how to opt out. */}
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>Advertising</h2>
+        <p class={p}>
+          We do not currently show ads, and the site contains no advertising or ad-targeting code.
+        </p>
+        {/* FILL IN IF ENABLED — Advertising:
+            If you add ads, name the ad network, note that ad partners may set cookies or use device
+            identifiers to personalise ads, link to their policies, and explain any choices (such as
+            opting out of personalised advertising). */}
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>Affiliate links</h2>
+        {AFFILIATE_ENABLED ? (
+          <p class={p}>
+            How Much Booze contains affiliate links to third-party retailers. If you click one and
+            make a purchase, we may earn a commission at no extra cost to you. Those retailers are
+            independent businesses with their own privacy practices — see “Third-party links” below.
+          </p>
+        ) : (
+          <p class={p}>
+            How Much Booze does not currently use affiliate links. We may add links to retailers in
+            the future — for example, to help you buy the items on your shopping list. If we do, we
+            will update this section.
+          </p>
+        )}
+        {/* FILL IN IF ENABLED — Affiliate links:
+            When you turn affiliate links on (AFFILIATE_ENABLED in src/config/affiliate.config.ts),
+            the paragraph above already switches to the disclosure wording. Add any extra detail your
+            affiliate programs require (e.g. the Amazon Associates disclosure) here. */}
+      </section>
+
+      {CONTACT_FORM_ENABLED && (
+        <section class={sec}>
+          <h2 class={h2}>Contact form</h2>
+          <p class={p}>
+            If you use the optional form on our <a class={link} href="/contact/">contact page</a>,
+            the name, email address and message you submit are processed by {CONTACT_FORM_PROVIDER},
+            a third-party form service, which delivers them to us by email. We use that information
+            only to read and reply to your message, and {CONTACT_FORM_PROVIDER} processes it under
+            its own privacy policy.
+          </p>
+        </section>
+      )}
+
+      <section class={sec}>
+        <h2 class={h2}>Third-party links</h2>
+        <p class={p}>
+          How Much Booze may link to third-party websites, such as retailers where you can buy items
+          on your shopping list. We do not control those sites, and their privacy practices are
+          their own. When you follow a link off our site, we encourage you to read the privacy
+          policy of wherever you land.
+        </p>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>Children’s privacy and age</h2>
+        <p class={p}>
+          How Much Booze is intended for adults of legal drinking age and is about planning the
+          purchase of alcohol. It is not directed to children, and we do not knowingly collect
+          personal information from anyone, including children under 13 (or the equivalent minimum
+          age in your country). If you believe a child has provided us personal information, please
+          <a class={link} href={mailto}>contact us</a> and we will address it.
+        </p>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>Your privacy rights (GDPR and CCPA/CPRA)</h2>
+        <p class={p}>
+          Because the calculator runs in your browser and we do not collect or store what you enter,
+          in normal use there is no personal data of yours for us to access, correct, delete or sell.
+        </p>
+        <p class={p}>
+          Where laws such as the EU/UK General Data Protection Regulation (GDPR) or the California
+          Consumer Privacy Act as amended by the CPRA (CCPA/CPRA) apply, you still have rights over
+          any personal data a business holds about you — including the rights to access, correct or
+          delete it, and, under CCPA/CPRA, to opt out of the “sale” or “sharing” of personal
+          information. We do not sell or share personal information. To make a request or ask a
+          question, email us at <a class={link} href={mailto}>{CONTACT_EMAIL}</a>.
+        </p>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>Changes to this policy</h2>
+        <p class={p}>
+          We may update this policy as the site changes — for example, if we add analytics,
+          advertising or affiliate links. When we do, we will revise the “Last updated” date above,
+          so please check back from time to time.
+        </p>
+      </section>
+
+      <section class={sec}>
+        <h2 class={h2}>Contact us</h2>
+        <p class={p}>
+          Questions about this policy? Email us at <a class={link} href={mailto}>{CONTACT_EMAIL}</a>.
+        </p>
+      </section>
+    </div>
+  </main>
+</Layout>

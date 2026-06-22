@@ -77,10 +77,19 @@ export interface ShoppingItem {
 }
 
 export interface KegComparison {
-  servings: number;
+  /** Beers actually needed for the party. */
+  needed: number;
+  /** Whole half-barrel kegs in the keg plan (≥ 1). */
   kegCount: number;
+  /** Beers those kegs pour (kegCount × ~165). */
   kegServings: number;
+  /** Beers the keg(s) overshoot the need by when below one keg's worth (else 0). */
+  overflow: number;
+  /** Leftover beers covered by cans alongside whole kegs (0 when overflow > 0). */
+  remainder: number;
+  /** Cost of the keg plan: whole kegs (+ cans for any remainder), or one over-provisioning keg. */
   kegCost: number;
+  /** Cost of covering the need entirely with cans/cases (matches the beer line). */
   cansCost: number;
   cheaper: 'keg' | 'cans';
   savings: number;

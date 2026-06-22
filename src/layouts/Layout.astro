@@ -1,6 +1,8 @@
 ---
 import '@fontsource-variable/inter';
 import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
 import { SITE } from '../config/content';
 import type { FaqItem } from '../config/content';
 
@@ -14,6 +16,16 @@ interface Props {
   ogDescription?: string;
   /** FAQ items to emit as FAQPage JSON-LD. Omit on pages without an FAQ. */
   faqItems?: FaqItem[];
+  /** Skip-link label — describes the #main landmark this page exposes. */
+  skipLabel?: string;
+  /** Emit <meta name="robots" content="noindex">. True for the error pages. */
+  noindex?: boolean;
+  /**
+   * Emit the WebApplication JSON-LD. True for the calculator pages (the app
+   * itself); set false on content pages (About/Privacy/Terms/Contact) so they
+   * don't claim to be the application.
+   */
+  webApp?: boolean;
 }
 
 const {
@@ -22,6 +34,9 @@ const {
   ogTitle,
   ogDescription,
   faqItems,
+  skipLabel = 'Skip to main content',
+  webApp = true,
+  noindex = false,
 } = Astro.props;
 
 const ogTitleResolved = ogTitle ?? title;
@@ -63,8 +78,20 @@ const faqLd =
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- Google tag (gtag.js) -->
+    <script async is:inline src="https://www.googletagmanager.com/gtag/js?id=G-HZT3KKH9NF"></script>
+    <script is:inline>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-HZT3KKH9NF');
+    </script>
+
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
     <meta name="generator" content={Astro.generator} />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
@@ -92,11 +119,13 @@ const faqLd =
     <meta name="twitter:description" content={ogDescriptionResolved} />
     <meta name="twitter:image" content={ogImage} />
 
-    <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
+    {webApp && <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />}
     {faqLd && <script type="application/ld+json" is:inline set:html={JSON.stringify(faqLd)} />}
   </head>
   <body>
-    <a href="#main" class="skip-link">Skip to calculator</a>
+    <a href="#main" class="skip-link">{skipLabel}</a>
+    <Header />
     <slot />
+    <Footer />
   </body>
 </html>

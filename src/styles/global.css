@@ -26,6 +26,7 @@
   --link: #0068d4; /* deeper than brand #0070f3 to pass AA as body-link text */
   --error: #c50000;
   --error-soft: #f7d4d6;
+  --warning: #ab570a; /* warning-deep — clears AA on white for the stale-input cue */
 
   /* Primary CTA — black pill on light. Flips to white-on-dark below. */
   --accent: #171717;
@@ -61,6 +62,7 @@
     --link: #52a8ff;
     --error: #ff6166;
     --error-soft: #2a1416;
+    --warning: #f5a623; /* brighter amber reads better on the dark canvas */
 
     --accent: #ededed; /* polarity flip — white pill on dark */
     --on-accent: #0a0a0a;
@@ -162,6 +164,26 @@
   p {
     text-wrap: pretty;
   }
+
+  /* Native disclosure triangle removed — the Customize summary draws its own
+     chevron (which rotates on open). */
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+/* ── Calculate status cue — the subtle "recalculate" / validation line ─────── */
+.calc-status {
+  color: var(--mute);
+}
+.calc-status[data-kind="stale"] {
+  color: var(--warning);
+}
+.calc-status[data-kind="error"] {
+  color: var(--error);
 }
 
 /* ── Range sliders — on-brand, keyboard-operable, visible focus ───────────── */
@@ -244,10 +266,20 @@
   }
 }
 
-/* ── Print — just the event summary + shopping list, no chrome ────────────── */
+/* ── Print — a dedicated, full-width paper document ───────────────────────────
+   The on-screen results card is a responsive island that prints badly (it lands
+   in one grid track, labels collide, boxes split across pages). So for print we
+   hide all screen chrome AND that card, and reveal #print-sheet — a flat,
+   black-on-white shopping list built from the same data (see renderPrintSheet).
+   Hidden on screen here; @media print below lays it out for paper.
+   ─────────────────────────────────────────────────────────────────────────── */
+.print-sheet {
+  display: none;
+}
+
 @media print {
+  /* Force the light palette so we never dump ink on a dark page. */
   :root {
-    /* Force the light palette so we don't dump ink on a dark page. */
     --canvas: #ffffff;
     --canvas-soft: #ffffff;
     --canvas-soft-2: #ffffff;
@@ -257,23 +289,237 @@
     --accent: #000000;
     --on-accent: #ffffff;
   }
+  html,
   body {
-    background: #fff;
-    color: #000;
+    background: #fff !important;
+    color: #000 !important;
   }
+
+  /* Every section but the calculator is flagged .no-print; this also drops the
+     header, footer, the form, all buttons, and the on-screen results card. */
   .no-print {
     display: none !important;
   }
-  .print-area {
-    box-shadow: none !important;
-    border: none !important;
+
+  /* Let the calculator section host the sheet across the full printable width
+     instead of its centered, max-width screen column. */
+  #calculator {
+    max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
   }
-  .print-only {
-    display: block !important;
-  }
+
   @page {
-    margin: 1.5cm;
+    /* Letter & A4 both honour this; leaves a little extra room at the bottom
+       for the fixed footer so it can't collide with the last line. */
+    margin: 0.6in 0.6in 0.8in;
+  }
+
+  /* ── The sheet ──────────────────────────────────────────────────────────── */
+  .print-sheet {
+    display: block;
+    width: 100%;
+    color: #000;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 1.45;
+    /* Honour the borders / tick boxes even with "Background graphics" off. */
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-sheet * {
+    box-sizing: border-box;
+  }
+
+  /* Keep a block whole on one page (by-category, keg, cost; never the list). */
+  .print-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Header */
+  .print-head {
+    border-bottom: 2px solid #000;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+  .print-head-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .print-brand {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .print-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: #333;
+  }
+  .print-total-wrap {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .print-total {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .print-total-label {
+    display: block;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #555;
+  }
+  .print-summary {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .print-generated {
+    margin-top: 2px;
+    font-size: 9px;
+    color: #555;
+  }
+
+  /* Generic block + its eyebrow heading */
+  .print-block {
+    margin-top: 12px;
+  }
+  .print-block-title {
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #555;
+    margin-bottom: 6px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* By-category tiles — number over label, evenly spread across full width. */
+  .print-cats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .print-cat {
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    padding: 6px 4px;
+    text-align: center;
+  }
+  .print-cat-num {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .print-cat-label {
+    display: block;
+    margin-top: 1px;
+    font-size: 9px;
+    color: #555;
+  }
+
+  /* Shopping list — compact two columns; each row is a tick-off line. */
+  .print-list {
+    columns: 2;
+    column-gap: 24px;
+  }
+  .print-empty {
+    color: #555;
+  }
+  .print-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 5px 0;
+    border-bottom: 1px solid #ddd;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+  }
+  .print-check {
+    flex: 0 0 auto;
+    width: 11px;
+    height: 11px;
+    margin-top: 2px;
+    border: 1.5px solid #000;
+    border-radius: 2px;
+  }
+  .print-item-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .print-item-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .print-item-name {
+    font-weight: 600;
+  }
+  .print-item-price {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .print-item-sub {
+    font-size: 10px;
+    color: #444;
+  }
+
+  /* Keg vs cans */
+  .print-keg {
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    padding: 8px 10px;
+  }
+  .print-keg .print-block-title {
+    margin-bottom: 3px;
+  }
+
+  /* Estimated cost */
+  .print-cost {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-top: 2px solid #000;
+    padding-top: 8px;
+  }
+  .print-cost-label {
+    font-weight: 600;
+  }
+  .print-cost-val {
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .print-cost-note {
+    margin-top: 2px;
+    text-align: right;
+    font-size: 9px;
+    color: #555;
+  }
+
+  /* Footer — repeats on every printed page. */
+  .print-footer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    color: #555;
+    border-top: 1px solid #ddd;
+    padding-top: 3px;
+    background: #fff;
   }
 }

@@ -94,6 +94,9 @@ export function encode(inputs: CalculatorInputs): string {
   return p.toString();
 }
 
+/** Every query parameter encode() can write. */
+const PLAN_PARAMS = ['m', 'g', 'h', 'e', 'i', 'b', 'w', 's', 'n', 'c', 'sn'] as const;
+
 /** What the page was opened with. */
 export type PageEntry =
   /** Nothing to restore: show this page's own default form. */
@@ -103,7 +106,9 @@ export type PageEntry =
 
 /** Decide what a query string opens. The one place that reads a link. */
 export function readLink(search: string): PageEntry {
-  if (!search || search === '?') return { kind: 'fresh' };
+  const params = new URLSearchParams(search);
+  // utm_*, fbclid, gclid… on their own are not a plan.
+  if (!PLAN_PARAMS.some((key) => params.has(key))) return { kind: 'fresh' };
   return { kind: 'plan', inputs: decode(search) };
 }
 

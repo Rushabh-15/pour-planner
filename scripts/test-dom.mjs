@@ -19,8 +19,9 @@ import { dirname, join } from 'node:path';
 import { Window } from 'happy-dom';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const html = readFileSync(join(root, 'dist', 'index.html'), 'utf-8');
-const bodyInner = html.match(/<body[^>]*>([\s\S]*)<\/body>/)[1];
+const readPage = (page) => readFileSync(join(root, 'dist', page), 'utf-8');
+const bodyOf = (page) => readPage(page).match(/<body[^>]*>([\s\S]*)<\/body>/)[1];
+const html = readPage('index.html');
 
 // Bundle the client controller as an IIFE we can run inside a happy-dom context.
 const bundled = (
@@ -40,9 +41,9 @@ const ok = (cond, msg) => { assert.ok(cond, msg); console.log('  ✓', msg); pas
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Fresh happy-dom window with the island booted against the built body. */
-function mount(url) {
+function mount(url, page = 'index.html') {
   const window = new Window({ url });
-  window.document.body.innerHTML = bodyInner;
+  window.document.body.innerHTML = bodyOf(page);
   vm.createContext(window);
   vm.runInContext(bundled, window);
   return window;
@@ -331,6 +332,20 @@ function tools(window) {
   const window = mount('https://howmuchbooze.com/?m=c&g=0&h=4&e=bbq&i=m&b=70&w=15&s=15&n=0&c=0');
   const { $, root } = tools(window);
   ok(root.state === 'empty' && $('preset').value === 'bbq', 'a 0-guest link fills the form but shows no result');
+  await window.happyDOM?.close?.();
+}
+for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=abc']) {
+  const window = mount(`https://howmuchbooze.com/?${q}`);
+  const { root, query } = tools(window);
+  ok(root.state === 'empty', `?${q} opens the normal empty form`);
+  ok(query() === `?${q}`, `?${q} is left in the address bar`);
+  await window.happyDOM?.close?.();
+}
+{
+  const window = mount('https://howmuchbooze.com/wedding-alcohol-calculator/?utm_source=x', 'wedding-alcohol-calculator/index.html');
+  const { $, root } = tools(window);
+  ok(root.state === 'empty' && $('preset').value === 'wedding' && $('hours').value === '5',
+     'a tracking link to the wedding page keeps the Wedding preset');
   await window.happyDOM?.close?.();
 }
 

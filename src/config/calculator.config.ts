@@ -255,8 +255,8 @@ export function inputsForPreset(
     PRESETS.find((p) => p.id === presetId) ?? PRESETS.find((p) => p.id === DEFAULT_PRESET)!;
   return {
     // The Quick/Custom/Build tabs were removed — the calculator always runs in
-    // 'custom' so the live mix + intensity apply. The engine still honours the
-    // legacy 'quick' mode so older shared links keep resolving.
+    // 'custom' so the live mix + intensity apply. Older shared links ('quick',
+    // 'build') are converted to the same plan in 'custom' by decode() in url.ts.
     mode: 'custom',
     guests: LIMITS.guests.default,
     hours: preset.hours,

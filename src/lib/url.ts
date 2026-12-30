@@ -4,7 +4,7 @@
  * clamped and normalized so a hand-edited URL can never break the calculator.
  */
 
-import { LIMITS, SIGNATURE, defaultInputs } from '../config/calculator.config';
+import { DEFAULT_MIX, LIMITS, SIGNATURE, defaultInputs } from '../config/calculator.config';
 import type { CalculatorInputs, DrinkMix, Intensity, Mode, PresetId } from './types';
 
 const MODE_TO_CODE: Record<Mode, string> = { quick: 'q', custom: 'c', build: 'b' };
@@ -97,13 +97,15 @@ export function encode(inputs: CalculatorInputs): string {
 
 /** Every query parameter encode() can write. */
 const PLAN_PARAMS = ['m', 'g', 'h', 'e', 'i', 'b', 'w', 's', 'n', 'c', 'sn'] as const;
+/** Legacy quick links carry these but never used them. */
+const QUICK_IGNORES: ReadonlySet<string> = new Set(['i', 'b', 'w', 's']);
 const NUMBER_PARAMS: ReadonlySet<string> = new Set(['g', 'h', 'b', 'w', 's', 'n']);
 
 type PlanParam = (typeof PLAN_PARAMS)[number];
 
 /** Parameters that could not be used as given (by their name in the URL). */
 export interface LinkNotes {
-  /** Not part of a plan, so not used at all. */
+  /** Not used at all: not part of a plan, or not used by a legacy quick link. */
   ignored: string[];
   /** Missing or unreadable, so a default was used. */
   defaulted: PlanParam[];
@@ -136,7 +138,13 @@ export function readLink(search: string): PageEntry {
 
   const inputs = decode(search);
   const written = new URLSearchParams(encode(inputs)); // what was actually used
+  const quick = p.get('m') === MODE_TO_CODE.quick;
   for (const key of PLAN_PARAMS) {
+    if (quick && QUICK_IGNORES.has(key)) {
+      if (p.has(key)) notes.ignored.push(key);
+      continue;
+    }
+    if (key === 'm' && CODE_TO_MODE.has(p.get('m') ?? '')) continue; // legacy codes are fine
     const given = p.get(key);
     const used = written.get(key);
     if (key === 'g' && Number.isNaN(inputs.guests)) notes.needed.push(key);
@@ -163,18 +171,25 @@ export function decode(search: string): CalculatorInputs {
   const intensity = CODE_TO_INT.get(p.get('i') ?? '') ?? base.intensity;
   const presetRaw = p.get('e') as PresetId | null;
 
+  // Legacy links: 'quick' always used a moderate, balanced plan whatever i/b/w/s
+  // said, so open it as the custom plan that spells that out. 'build' already
+  // calculated exactly like 'custom'.
+  const quick = mode === 'quick';
+
   const raw: CalculatorInputs = {
-    mode,
+    mode: 'custom',
     // Unreadable stays NaN: the one value nobody can guess. See 'needs-guests'.
     guests: p.has('g') ? parseInt(p.get('g')!, 10) : base.guests,
     hours: float(p.get('h'), base.hours),
     preset: presetRaw && VALID_PRESETS.includes(presetRaw) ? presetRaw : base.preset,
-    intensity,
-    mix: {
-      beer: int(p.get('b'), base.mix.beer),
-      wine: int(p.get('w'), base.mix.wine),
-      spirits: int(p.get('s'), base.mix.spirits),
-    },
+    intensity: quick ? 'moderate' : intensity,
+    mix: quick
+      ? DEFAULT_MIX
+      : {
+          beer: int(p.get('b'), base.mix.beer),
+          wine: int(p.get('w'), base.mix.wine),
+          spirits: int(p.get('s'), base.mix.spirits),
+        },
     signatureCocktail: p.has('c') ? p.get('c') === '1' : base.signatureCocktail,
     signatureName: p.get('sn') ?? SIGNATURE.defaultName,
     nonDrinkers: int(p.get('n'), base.nonDrinkers),

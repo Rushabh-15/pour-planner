@@ -183,6 +183,26 @@ ok(messy.defaulted.join() === 'm,i,sn', 'missing or unreadable → defaulted (go
 ok(messy.clamped.join() === 'h,b,w,s,n', 'out of range → clamped (got ' + messy.clamped + ')');
 ok(readLink('?g=NaN').notes.needed.join() === 'g', 'unreadable guests → needed');
 
+// 22. Legacy quick / build links open in custom mode with exactly the same plan.
+const planText = ({ inputs, ...rest }) => JSON.stringify(rest);
+let compared = 0;
+for (const mode of ['quick', 'build']) {
+  for (const p of PRESETS) for (const intensity of ['light', 'moderate', 'heavy']) {
+    for (const [guests, hours, nonDrinkers] of [[80, 5, 0], [1, 0.5, 0], [37, 3.5, 6], [1000, 12, 250], [30, 4, 30]]) {
+      const old = { mode, guests, hours, preset: p.id, intensity, mix: p.mix, signatureCocktail: p.signatureCocktail, signatureName: 'Paloma', nonDrinkers };
+      const opened = readLink(encode(old)).inputs;
+      assert.equal(opened.mode, 'custom');
+      assert.equal(planText(calculate(opened)), planText(calculate(old)), mode + ' ' + encode(old));
+      compared++;
+    }
+  }
+}
+ok(compared === 240, compared + ' legacy quick/build links give the same full plan in custom mode');
+const legacy = readLink('?m=q&g=80&h=5&e=wedding&i=h&b=35&w=45&s=20&n=0&c=0');
+ok(calculate(legacy.inputs).breakdown.totalDrinks === 529, 'the 529-drink quick link still totals 529');
+ok(legacy.notes.ignored.join() === 'i,b,w,s' && legacy.notes.defaulted.length === 0, 'notes say a quick link ignores i, b, w, s');
+ok(readLink('?m=b&g=80&h=5&e=wedding&i=m&b=35&w=45&s=20&n=0&c=0').notes.defaulted.length === 0, 'a build link needs no notes');
+
 console.log('\\n' + pass + ' checks passed.');
 `;
 

@@ -166,6 +166,21 @@ try {
   const beers = await page(`const before = $('breakdown').innerText; calc(); return [before, $('breakdown').innerText]`);
   ok(/5,082/.test(beers[0]) && beers[0] === beers[1], 'a 66/4/30 link: Calculate with nothing changed gives the same list');
 
+
+  console.log('Legacy links:');
+  for (const [name, link, total] of [
+    ['quick', '/?m=q&g=80&h=5&e=wedding&i=h&b=35&w=45&s=20&n=0&c=0', '529'],
+    ['build', '/?m=b&g=80&h=5&e=gameday&i=h&b=66&w=4&s=30&n=0&c=1&sn=Paloma', null],
+  ]) {
+    await open(link);
+    const [before, after] = await page(`const snap = () => $('results').innerText; const a = snap(); const t = $('out-total').textContent; calc(); return [[a, t], [snap(), $('out-total').textContent]]`);
+    ok(before[0] === after[0] && (!total || after[1] === total), `${name} link: Calculate with nothing changed gives the same list (${after[1]} drinks)`);
+    ok(await page(`return query('m') === 'c' && root.state === 'shown'`), `${name} link: the address bar now holds a custom-mode plan`);
+  }
+  await open('/?m=q&g=80&h=5&e=wedding&i=h&b=35&w=45&s=20&n=0&c=0');
+  ok(await page(`return labels() === '50/30/20' && document.querySelector('[name=intensity]:checked').value === 'moderate'`),
+     'quick link: the form shows the mix and intensity it really used');
+
   console.log(`\n${pass} browser checks passed.`);
 } catch (err) {
   console.error(err);

@@ -304,7 +304,9 @@ const N = LIMITS.nonDrinkers;
         <!-- Shown only when the browser blocks copying: the text, ready to copy by hand. -->
         <div id="manual-copy" hidden class="mt-2 rounded-lg border border-hairline bg-canvas-soft p-4">
           <label for="manual-copy-text" class="block text-sm text-body">
-            Copying is blocked in this browser. Press Ctrl/⌘+C to copy this:
+            Copying is blocked in this browser.
+            <span class="pointer-coarse:hidden">Press Ctrl/⌘+C to copy this:</span>
+            <span class="hidden pointer-coarse:inline">Press and hold the text to copy it:</span>
           </label>
           <textarea id="manual-copy-text" readonly rows="4"
             class="mt-2 w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-ink break-all"></textarea>

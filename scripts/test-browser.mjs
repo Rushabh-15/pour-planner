@@ -101,6 +101,22 @@ try {
   ok(await page(`return labels() === '50/30/20' && document.querySelector('[name=intensity]:checked').value === 'moderate'`),
      'quick link: the form shows the mix and intensity it really used');
 
+
+  console.log('Blocked copying:');
+  const blockedLabel = `Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    document.execCommand = () => false;
+    calc(); $('share-btn').click(); await new Promise((r) => setTimeout(r, 50));
+    return document.querySelector('label[for="manual-copy-text"]').innerText;`;
+  await open('/');
+  const onDesktop = await page(blockedLabel);
+  ok(/Press Ctrl\/⌘\+C/.test(onDesktop) && !/hold/.test(onDesktop), `with a mouse: "${onDesktop}"`);
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 2, mobile: true });
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await open('/');
+  const onTouch = await page(blockedLabel);
+  ok(/Press and hold/.test(onTouch) && !/Ctrl/.test(onTouch), `on a touch screen: "${onTouch}"`);
+
   console.log(`\n${ok.passed} browser checks passed.`);
 } catch (err) {
   console.error(err);

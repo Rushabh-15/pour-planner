@@ -1,144 +1,98 @@
 # 🍸 How Much Booze
 
-A free, single-purpose **party alcohol calculator** , live at
-<https://howmuchbooze.rushabhchiparikar5.workers.dev>.
-Enter your guests, hours and event type, hit **Calculate**, and it turns that into an exact
-**shopping list in real store units** — cases of beer, bottles of wine, handles of spirits,
-mixers, ice, cups and non-alcoholic drinks.
+A party alcohol calculator. Enter guests, hours and the type of event, and get a shopping list in
+the units stores sell: cases of beer, bottles of wine, handles of spirits, mixers, ice and cups.
 
-The shopping list is the hero. Everything else exists to make it accurate.
+**Live: <https://howmuchbooze.rushabhchiparikar5.workers.dev>**
 
-## Why it's better than the alternatives
+<img src="docs/screenshot.png" alt="The calculator with a plan for a wedding with 80 guests: 490 drinks, and the start of its shopping list" width="480">
 
-Most calculators only give you a raw number of drinks. This one adds:
+This is a personal project. It is a static site with no backend, and the calculator is plain
+TypeScript with no UI framework.
 
-- ✅ A real **shopping list** rounded up to purchasable units (3 cases, 14 bottles, 1 handle…)
-- ✅ **8 event presets** (wedding, BBQ, birthday, cocktail party, holiday, NYE, game day, graduation)
-- ✅ **Minimal by default** — just guests + hours + event type and one clear **Calculate** button.
-  The extras (drinker intensity, beer/wine/spirits sliders, non-drinkers, signature cocktail) live
-  in a **Customize** section that is collapsed by default.
-- ✅ **Explicit Calculate flow** — nothing is computed on load or while you type. Change an input
-  after a result and it shows a "recalculate" cue instead of silently updating or resetting.
-- ✅ **Event-based signature cocktail suggestions** — quick-pick the 5 most popular drinks per event
-- ✅ **Keg-vs-cans** comparison and a rough **cost estimate**
-- ✅ **Copy / Print / Share** — Share encodes the whole plan in the URL; opening that link restores
-  the inputs **and** their result
-- ✅ Non-drinkers / designated drivers lower the alcohol and scale up soft drinks + water
-- ✅ A dedicated **wedding alcohol calculator** landing page (`/wedding-alcohol-calculator/`)
+## What it does
 
-## Constraints (by design)
+- Rounds up to what you can buy, with a rough cost estimate and a keg-or-cans comparison.
+- Starts from one of 8 event types, or your own drink mix, drinker intensity, non-drinkers and
+  signature cocktail.
+- Recalculates only when you press **Calculate**. If you edit the form afterwards, the old result
+  stays and is marked out of date.
+- Copies, prints or shares the list. A shared link holds the whole plan, so opening it restores both
+  the form and the result.
+- Works with a keyboard, respects dark mode and reduced motion, and prints cleanly.
 
-- **Free to run.** Static site on Cloudflare Workers Static Assets (asset requests are unmetered on
-  the free plan). The only real cost is the domain.
-- **No backend, no database, no cookies for state, no localStorage.** The calculator logic is
-  client-side; sharing/saving uses URL params + in-memory state only. No
-  code of ours receives a plan, but the host sees the URL whenever a plan link is opened.
-- **Dependency-light.** No UI framework on the client — the calculator is one vanilla-TS island
-  enhancing server-rendered HTML. The page content (hero, guide, FAQ) is SEO-readable without JS;
-  the calculator itself needs JS to compute.
+## Tech
 
-## Tech stack
+- [Astro](https://astro.build) for static pages, [Tailwind CSS v4](https://tailwindcss.com) for
+  styles, TypeScript in strict mode
+- [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) for
+  hosting, deployed with Wrangler
+- Tests on plain Node, [happy-dom](https://github.com/capricorn86/happy-dom), and a real Chrome
+  driven over its DevTools protocol
 
-- [Astro](https://astro.build) (static output) + [Tailwind CSS v4](https://tailwindcss.com) (`@tailwindcss/vite`)
-- Self-hosted [Inter](https://rsms.me/inter/) via `@fontsource-variable/inter` (no external font request)
-- `@astrojs/sitemap` for `sitemap-index.xml`
-- `sharp` (ships with Astro) to generate the OG image at build time
-- [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) for hosting, via Wrangler
+## Run it
 
-## Project structure
+Needs Node 22.12 or newer.
+
+```sh
+npm install
+npm run dev        # http://localhost:4321
+```
+
+| Command                  | What it does                                                    |
+| :----------------------- | :-------------------------------------------------------------- |
+| `npm run build`          | Build to `dist/`                                                |
+| `npm run preview`        | Serve the build locally                                         |
+| `npm run check`          | Type check                                                      |
+| `npm test`               | Logic tests, build, then page tests in happy-dom                |
+| `npm run test:browser`   | Checks that need a real Chrome. Run after a build               |
+| `npm run test:analytics` | What Google Analytics is sent, and when. Needs Chrome, a build and a network connection |
+| `npm run deploy`         | Build and deploy. Run `npx wrangler login` once first           |
+
+## Engineering decisions
+
+**The calculator is an explicit state machine.** Every state it can be in (empty, shown, stale,
+rejected, crashed) is one discriminated union with one pure transition function, in
+[`calc-state.ts`](src/lib/calc-state.ts). A result can't be shown without the inputs that produced
+it, because the types don't allow it.
+
+**The URL is the only place a plan is saved.** That gives sharing, bookmarks and reload without a
+database. Anything read from a link is checked and clamped, and links from older versions still give
+the totals they gave then ([`url.ts`](src/lib/url.ts)). The cost: the web host sees the plan when a
+link is opened.
+
+**Analytics can't read the plan.** Google's script reads the address of the page it runs in, and
+here the address holds the plan. So it runs in a hidden frame with an address of its own, and is
+told only the page, the title, the referrer and any campaign tags
+([`analytics.ts`](src/lib/analytics.ts)). It loads only after the visitor presses "Allow", and only
+on the live site. `npm run test:analytics` runs Google's real script, captures every request it makes
+and lets none through. The cost: engagement time and scrolling aren't measured.
+
+**Clicks before the script loads still count.** The form is server-rendered, so people can use it
+before the JavaScript arrives. A few inline lines remember what they did, and the script picks it
+up.
+
+**All the numbers live in one file.** Serving sizes, package sizes, prices and event presets are in
+[`calculator.config.ts`](src/config/calculator.config.ts). The math and the assumptions shown on the
+page both read from it.
+
+## Where things are
 
 ```text
-src/
-├── config/
-│   ├── calculator.config.ts   # ⭐ SINGLE source of truth: every tunable number
-│   ├── cocktails.config.ts    #    event → 5 signature-cocktail suggestions
-│   ├── site.config.mjs        #    the site's address, in one place
-│   ├── content.ts             #    page meta, hero copy, the guide + FAQ (also feeds JSON-LD)
-│   ├── contact.config.ts      #    contact email + optional (off-by-default) contact form
-│   ├── analytics.config.ts    #    Google Analytics ID + what it may see in an address
-│   └── affiliate.config.ts    #    affiliate flag + link templates (OFF by default)
-├── lib/                       # pure, framework-free, unit-tested logic
-│   ├── calculator.ts          #    the engine: inputs → drinks → purchasable units
-│   ├── calc-state.ts          #    lifecycle: empty / shown / stale / rejected / crashed
-│   ├── url.ts                 #    encode/decode + sanitize shareable state
-│   ├── render.ts              #    HTML for the dynamic result regions (server + client)
-│   ├── plaintext.ts           #    the "Copy list" text
-│   ├── share.ts               #    copy / share, each with one named outcome
-│   ├── format.ts • types.ts
-├── components/                # Analytics (gtag, minus the plan), Header, Hero, PageHero, Calculator, HowItWorks, Assumptions, SeoGuide, Faq, Footer
-├── pages/                     # home, wedding-alcohol-calculator, about, contact, privacy, terms, 404, 500
-├── layouts/Layout.astro       # <head>, per-page SEO meta, OG/Twitter, JSON-LD, fonts, skip link
-├── scripts/calculator.ts      # the only hydrating island (DOM ↔ engine, explicit Calculate flow)
-└── styles/global.css          # DESIGN.md tokens → @theme, dark mode, print, a11y
-scripts/
-├── generate-og.mjs            # builds public/og.png + apple-touch-icon at prebuild
-├── test-calc.mjs              # pure logic tests
-├── test-browser.mjs           # checks that need a real Chrome (optional)
-├── test-analytics.mjs         # what the real gtag.js sends (needs Chrome + network)
-└── test-dom.mjs               # island integration tests (happy-dom)
+src/config/      numbers, page copy, site address, settings
+src/lib/         logic: the math, states, links, rendering, consent, analytics
+src/scripts/     what connects the logic to the page
+src/components/  parts of the page
+src/pages/       one file per page
+scripts/         tests and the social image generator
 ```
 
-## Tweaking the numbers
+## Using it yourself
 
-**All** ratios, conversions, per-person rules, packaging sizes, prices and presets live in
-**`src/config/calculator.config.ts`**. Change a value there and the calculator, the on-page
-"assumptions" section, and the math all update together. No magic numbers elsewhere.
+- **Your own address:** set `SITE_URL` in [`site.config.mjs`](src/config/site.config.mjs). Canonical
+  links, the sitemap, `robots.txt` and social tags all follow it.
+- **Your own Analytics:** set `GA_ID` in [`analytics.config.ts`](src/config/analytics.config.ts). It
+  only ever loads on `SITE_URL`.
+- **Contact email:** [`contact.config.ts`](src/config/contact.config.ts).
 
-## Turning on affiliate links (later)
-
-Ships off. In `src/config/affiliate.config.ts`:
-
-1. Set `AFFILIATE_ENABLED = true`.
-2. Set `AFFILIATE_TAG` and fill in `AFFILIATE_LINKS` per category, e.g.
-   `beer: 'https://www.amazon.com/s?k={query}&tag={tag}'`.
-
-A tasteful "Buy" link then renders next to each shopping-list item that has a template.
-With the flag off, copy/print/share all work and no buy buttons or ad slots appear.
-
-## Commands
-
-| Command           | Action                                                      |
-| :---------------- | :---------------------------------------------------------- |
-| `npm install`     | Install dependencies                                        |
-| `npm run dev`     | Dev server at `localhost:4321`                              |
-| `npm run build`   | Build to `./dist/` (runs the OG image generator first)      |
-| `npm run preview` | Preview the production build locally                        |
-| `npm run check`   | Type-check (`astro check`)                                  |
-| `npm test`        | Logic tests + build + island integration tests              |
-| `npm run test:browser` | Extra checks in an installed Chrome (after a build) |
-| `npm run test:analytics` | Prove no plan data reaches Google Analytics (after a build) |
-| `npm run deploy`  | Build and deploy to Cloudflare Workers (`wrangler deploy`)  |
-| `npm run og`      | Regenerate `public/og.png` + icons                          |
-
-## Deploy
-
-Hosted on **Cloudflare Workers Static Assets** — config is in `wrangler.jsonc`, which serves the
-built `./dist` directory directly (no Worker code, no SSR).
-
-```
-npx wrangler login   # once, to authenticate
-npm run deploy       # = npm run build && wrangler deploy
-```
-
-Because it's a plain static build (`npm run build` → `dist/`), it can also be hosted on any static
-host (Cloudflare Pages, Netlify, GitHub Pages, …) by pointing the host at build command
-`npm run build`, output directory `dist`.
-
-## Accessibility & privacy
-
-Semantic HTML, every input labelled, keyboard-operable sliders with ARIA, visible focus states,
-`prefers-reduced-motion` and `prefers-color-scheme` (dark mode) respected, AA-contrast palette,
-skip link.
-
-The math runs in the browser. The plan lives in the page address, so opening, reloading or leaving a
-plan URL sends it to the web host (Cloudflare) like any other address.
-
-The site loads Google Analytics on every page, which sets two cookies (`_ga`, `_ga_<id>`). It never
-gets any part of a plan: `src/components/Analytics.astro` reports only the path, `utm_*` tags and the
-ad click IDs listed in `src/config/analytics.config.ts`. `npm run test:analytics` proves it by
-running the real gtag.js and inspecting every request. If you add a parameter, cookie or tool, update
-`src/pages/privacy.astro` too. For no analytics at all, remove `<Analytics />` from
-`src/layouts/Layout.astro`.
-
-> Results are estimates — plan for your own crowd, drink and serve responsibly, and follow your
-> local laws. Intended for adults of legal drinking age.
+Results are estimates. Please drink responsibly and follow your local laws.

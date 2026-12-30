@@ -569,4 +569,19 @@ function mountForSharing({ share, clipboardWorks = true }) {
   ok(!old, `the old name is gone from every page and the script${old ? `: ${old[0]}` : ''}`);
 }
 
+// ═══════════════ T. Header and footer: same-page links wherever the section is on the page ═══════════════
+{
+  console.log('Section links:');
+  const files = ['index.html', 'wedding-alcohol-calculator/index.html', 'about/index.html', 'contact/index.html', 'privacy/index.html', 'terms/index.html', '404.html', '500.html'];
+  for (const file of files) {
+    const page = readPage(file);
+    const has = (id) => new RegExp(`<(section|main)[^>]* id="${id}"`).test(page);
+    const chrome = page.match(/<header[\s\S]*?<\/header>/)[0] + page.match(/<footer[\s\S]*<\/footer>/)[0];
+    const links = [...chrome.matchAll(/<a href="(\/?)#([\w-]+)"[^>]*>([^<]*)</g)].map(([, slash, id, text]) => ({ here: !slash, id, text }));
+    // On the wedding page "Party alcohol calculator" names the other calculator, the home page's.
+    const wrong = links.filter((l) => l.here !== (has(l.id) && !(l.text === 'Party alcohol calculator' && file !== 'index.html')));
+    ok(links.length === 7 && wrong.length === 0, `${file}${wrong.length ? `: wrong link ${JSON.stringify(wrong)}` : ''}`);
+  }
+}
+
 console.log(`\n${pass} interaction checks passed.`);

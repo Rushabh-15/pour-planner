@@ -148,6 +148,32 @@ try {
   const onTouch = await page(blockedLabel);
   ok(/Press and hold/.test(onTouch) && !/Ctrl/.test(onTouch), `on a touch screen: "${onTouch}"`);
 
+
+  console.log('Links to a section of the same page:');
+  const PLAN = '?m=c&g=80&h=4&e=bbq&i=m&b=70&w=15&s=15&n=6&c=0';
+  const HOME = ['Calculate', 'How it works', 'FAQ'].map((name) => ['header', name]).concat(
+    ['Party alcohol calculator', 'How it works', 'The guide', 'FAQ'].map((name) => ['footer', name]));
+  const WEDDING = [['header', 'Calculate'], ['header', 'FAQ'], ['footer', 'The guide'], ['footer', 'FAQ']];
+  for (const [path, links] of [['/', HOME], ['/wedding-alcohol-calculator/', WEDDING]]) {
+    await open(path + PLAN);
+    await page(`window.sameLoad = true; set('guests', '150')`);
+    const kept = `window.sameLoad && root.state === 'stale' && $('guests').value === '150' && $('out-summary').textContent.includes('80 guests') && query('g') === '80'`;
+    for (const [area, name] of links) {
+      const link = `[...document.querySelectorAll('${area} a')].find((a) => a.textContent.trim() === '${name}')`;
+      const hash = await page(`const a = ${link}; setTimeout(() => a.click()); return a.hash`);
+      await until(`location.hash === '${hash}' && document.readyState === 'complete' && root.state !== 'loading'`, name);
+      const after = await page(`return !!(${kept}) && location.pathname === '${path}'`);
+      await page(`setTimeout(() => history.back())`);
+      await until(`location.hash === '' && document.readyState === 'complete' && root.state !== 'loading'`, 'Back');
+      ok(after && await page(`return !!(${kept})`), `${path} ${area} "${name}": the plan and unsaved edits survive the click, and Back`);
+    }
+  }
+  await open('/' + PLAN);
+  await page(`document.querySelector('header a[href$="#calculator"]').click(); set('guests', '150'); calc()`);
+  await page(`setTimeout(() => history.back())`);
+  await wait(300);
+  ok(await page(`return query('g') === '150' && $('out-summary').textContent.includes('150 guests')`), 'Back after recalculating: the address still describes the plan on screen');
+
   console.log(`\n${ok.passed} browser checks passed.`);
 } catch (err) {
   console.error(err);

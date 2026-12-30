@@ -215,6 +215,12 @@ if (form) {
   function syncUrl(inputs: CalculatorInputs) {
     history.replaceState(null, '', `${location.pathname}?${encode(inputs)}`);
   }
+  // Back from a same-page link (#faq) can bring back the address of an earlier plan.
+  window.addEventListener('popstate', () => {
+    const plan = planOf(state);
+    if (!plan || location.search === `?${encode(plan.inputs)}`) return;
+    history.replaceState(null, '', `${location.pathname}?${encode(plan.inputs)}${location.hash}`);
+  });
 
   /**
    * Client-side crash fallback: show the friendly inline error panel (server-

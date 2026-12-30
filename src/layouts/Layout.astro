@@ -6,6 +6,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { SITE } from '../config/content';
 import type { FaqItem } from '../config/content';
+import type { Section } from '../lib/section-link';
 
 interface Props {
   title?: string;
@@ -27,6 +28,8 @@ interface Props {
    * don't claim to be the application.
    */
   webApp?: boolean;
+  /** Sections this page has, so header and footer links to them stay on it. */
+  sections?: Section[];
 }
 
 const {
@@ -38,6 +41,7 @@ const {
   skipLabel = 'Skip to main content',
   webApp = true,
   noindex = false,
+  sections = [],
 } = Astro.props;
 
 const ogTitleResolved = ogTitle ?? title;
@@ -118,9 +122,9 @@ const faqLd =
   </head>
   <body>
     <a href="#main" class="skip-link">{skipLabel}</a>
-    <Header />
+    <Header sections={sections} />
     <ConsentBanner />
     <slot />
-    <Footer />
+    <Footer sections={sections} />
   </body>
 </html>

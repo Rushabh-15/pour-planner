@@ -1,5 +1,13 @@
 ---
 import { SITE } from '../config/content';
+import { sectionHref } from '../lib/section-link';
+import type { Section } from '../lib/section-link';
+
+interface Props {
+  /** Sections the current page has. */
+  sections: Section[];
+}
+const { sections } = Astro.props;
 ---
 
 <header class="no-print sticky top-0 z-50 border-b border-hairline bg-canvas/80 backdrop-blur-md">
@@ -10,10 +18,10 @@ import { SITE } from '../config/content';
     </a>
     <div class="flex items-center gap-1 text-sm">
       <a href="/wedding-alcohol-calculator/" class="hidden rounded-full px-3 py-1.5 text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink sm:inline-block">Weddings</a>
-      <a href="/#how-it-works" class="hidden rounded-full px-3 py-1.5 text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink sm:inline-block">How it works</a>
-      <a href="/#faq" class="hidden rounded-full px-3 py-1.5 text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink sm:inline-block">FAQ</a>
+      <a href={sectionHref('how-it-works', sections)} class="hidden rounded-full px-3 py-1.5 text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink sm:inline-block">How it works</a>
+      <a href={sectionHref('faq', sections)} class="hidden rounded-full px-3 py-1.5 text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink sm:inline-block">FAQ</a>
       <a href="/about/" class="hidden rounded-full px-3 py-1.5 text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink sm:inline-block">About</a>
-      <a href="/#calculator" class="rounded-md bg-accent px-3 py-1.5 font-medium text-on-accent transition-opacity hover:opacity-90">Calculate</a>
+      <a href={sectionHref('calculator', sections)} class="rounded-md bg-accent px-3 py-1.5 font-medium text-on-accent transition-opacity hover:opacity-90">Calculate</a>
     </div>
   </nav>
 </header>

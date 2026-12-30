@@ -1,5 +1,15 @@
 ---
 import { SITE } from '../config/content';
+import { sectionHref } from '../lib/section-link';
+import type { Section } from '../lib/section-link';
+
+interface Props {
+  /** Sections the current page has. */
+  sections: Section[];
+}
+const { sections } = Astro.props;
+// "Party alcohol calculator" is the home page's, even on the wedding page.
+const partyHref = Astro.url.pathname === '/' ? '#calculator' : '/#calculator';
 const year = new Date().getFullYear();
 ---
 
@@ -16,11 +26,11 @@ const year = new Date().getFullYear();
       <nav aria-label="Tools">
         <p class="font-mono text-xs uppercase tracking-wide text-mute">Tool</p>
         <ul class="mt-3 space-y-2 text-sm">
-          <li><a href="/#calculator" class="text-body transition-colors hover:text-ink">Party alcohol calculator</a></li>
+          <li><a href={partyHref} class="text-body transition-colors hover:text-ink">Party alcohol calculator</a></li>
           <li><a href="/wedding-alcohol-calculator/" class="text-body transition-colors hover:text-ink">Wedding alcohol calculator</a></li>
-          <li><a href="/#how-it-works" class="text-body transition-colors hover:text-ink">How it works</a></li>
-          <li><a href="/#guide" class="text-body transition-colors hover:text-ink">The guide</a></li>
-          <li><a href="/#faq" class="text-body transition-colors hover:text-ink">FAQ</a></li>
+          <li><a href={sectionHref('how-it-works', sections)} class="text-body transition-colors hover:text-ink">How it works</a></li>
+          <li><a href={sectionHref('guide', sections)} class="text-body transition-colors hover:text-ink">The guide</a></li>
+          <li><a href={sectionHref('faq', sections)} class="text-body transition-colors hover:text-ink">FAQ</a></li>
         </ul>
       </nav>
 

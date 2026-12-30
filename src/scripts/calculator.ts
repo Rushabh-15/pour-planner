@@ -7,8 +7,9 @@
  *   • Calculate reads the CURRENT live form values and renders that exact result
  *     — the handler always re-reads the DOM, so it can never use a stale snapshot
  *     or fall back to defaults.
- *   • Editing any input after a result marks it stale ("Recalculate" cue);
- *     results never silently change and never reset to defaults.
+ *   • Editing any input after a result marks it stale ("Recalculate" cue), until
+ *     the inputs are back to what it was calculated from; results never silently
+ *     change and never reset to defaults.
  *   • Opening a shared link (URL params) restores those inputs AND their result —
  *     an explicit shared plan, never a silent fall-back to defaults.
  *
@@ -24,7 +25,15 @@
 import { LOADING, missingEssential, planOf, transition, viewOf } from '../lib/calc-state';
 import type { CalcEvent, CalcState, Plan } from '../lib/calc-state';
 import { calculate } from '../lib/calculator';
-import { clampNonDrinkers, encode, readLink, readNumber, readWhole, sanitizeInputs } from '../lib/url';
+import {
+  clampNonDrinkers,
+  encode,
+  readLink,
+  readNumber,
+  readWhole,
+  samePlan,
+  sanitizeInputs,
+} from '../lib/url';
 import {
   renderShoppingList,
   renderBreakdown,
@@ -181,6 +190,8 @@ if (form) {
     if (next === state) return;
     render(next);
     state = next;
+    const undone = viewOf(state).result === 'current' && action.kind === 'message' && action.edited;
+    if (undone) setAction(IDLE); // "Your latest changes aren't included": there are none now
   }
 
   /** Paint a lifecycle state. The only place that shows, hides or labels it. */
@@ -318,8 +329,11 @@ if (form) {
 
   // ── live UI side-effects (NEVER calculate) ───────────────────────────────
   const markEdited = () => {
-    const missing = missingEssential(readForm());
-    dispatch(missing ? { type: 'edited', valid: false, missing } : { type: 'edited', valid: true });
+    const inputs = readForm();
+    const missing = missingEssential(inputs);
+    const plan = planOf(state);
+    const matches = plan !== null && samePlan(inputs, plan.inputs);
+    dispatch(missing ? { type: 'edited', valid: false, missing } : { type: 'edited', valid: true, matches });
   };
 
   // Numbers: mark stale on input; re-clamp the display on blur.
@@ -432,7 +446,7 @@ if (form) {
 
   function standingOf(plan: Plan): Standing {
     const shown = planOf(state);
-    if (!shown || encode(shown.inputs) !== encode(plan.inputs)) return 'replaced';
+    if (!shown || !samePlan(shown.inputs, plan.inputs)) return 'replaced';
     return viewOf(state).result === 'outdated' ? 'outdated' : 'current';
   }
   const finish = (attempt: Attempt, outcome: ShareOutcome | 'printed') =>

@@ -159,6 +159,18 @@ const crashedRejected = go('crashed', { type: 'rejected' });
 ok(crashedRejected.status === 'crashed' && viewOf(crashedRejected).cue.kind === 'error', 'crashed + rejected → still crashed, with the input error');
 ok(viewOf(transition(crashedRejected, { type: 'edited', valid: true })).cue === null, 'crashed + edited, now valid → input error clears, panel stays');
 
+// Changed back: the form asks for the plan on screen again.
+const back = { type: 'edited', valid: true, matches: true };
+ok(go('shown', back) === S.shown, 'shown + edited, still the same plan → no change');
+ok(['stale', 'rejected'].every((from) => go(from, back).status === 'shown' && planOf(go(from, back)) === planA), 'stale or rejected + changed back → shown, same plan');
+ok(transition({ status: 'rejected', previous: null, missing: 'guests' }, back) === EMPTY, 'changed back with no plan → empty');
+const crashes = (from, event) => { const st = transition(from, { type: 'crashed' }); const v = viewOf(event ? transition(st, event) : st); return [v.crashed, v.result, v.button].join(' '); };
+ok(crashes(S.shown) === 'true current Calculate' && crashes(S.stale) === 'true outdated Recalculate', 'after a crash, the plan is outdated only if the form was edited');
+ok(crashes(S.stale, back) === 'true current Calculate' && crashes(S.shown, { type: 'edited', valid: true, matches: false }) === 'true outdated Recalculate', 'and that follows later edits, while the panel stays');
+const down = transition(S.shown, { type: 'crashed' });
+ok(transition(down, back) === down, 'crashed + edited, nothing different → no change');
+ok(viewOf(transition(down, { type: 'rejected', missing: 'hours' })).result === 'outdated', 'crashed + rejected → outdated');
+
 // 19. Each state has exactly one look.
 const look = (st) => { const v = viewOf(st); return [v.result, v.button, v.cue && v.cue.kind, v.crashed].join(' '); };
 ok(look(S.empty) === 'none Calculate  false', 'empty view');

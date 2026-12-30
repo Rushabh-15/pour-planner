@@ -625,6 +625,84 @@ function mountForSharing({ share, clipboardWorks = true }) {
   await silent.window.happyDOM?.close?.();
 }
 
+// ═══════════════ L3. Changed and changed back: the plan is current again, everywhere ═══════════════
+// (Intensity is in test-browser.mjs: happy-dom's :checked goes out of date.)
+{
+  console.log('Changed back:');
+  const t = mountForSharing({ share: async () => {} });
+  const { $, set, commit, calc, fire, click, root, window } = t;
+  let printed = 0;
+  window.print = () => { printed++; };
+  const TAIL = 'Your latest changes aren’t included.';
+  /** Everything that says whether the plan is current. Fails if any of them disagree. */
+  const plan = () => {
+    const all = [root.result === 'outdated', root.state === 'stale', /^Inputs changed/.test($('calc-status').textContent), !$('calc-status').hidden, $('calc-btn-label').textContent === 'Recalculate'];
+    assert.equal(new Set(all).size, 1, `disagree: ${all}`);
+    return all[0] ? 'edited' : 'current';
+  };
+  const check = (id, on) => { $(id).checked = on; fire($(id), 'change'); };
+  for (const [name, change, undo] of [
+    ['guests', () => commit('guests', '90'), () => commit('guests', '80')],
+    ['a cleared field', () => set('guests', ''), () => set('guests', '80')],
+    ['hours', () => commit('hours', '6'), () => commit('hours', '4')],
+    ['non-drinkers', () => commit('nonDrinkers', '9'), () => commit('nonDrinkers', '')],
+    ['event type, with the mix it brings', () => commit('preset', 'nye'), () => commit('preset', 'birthday')],
+    ['signature drink', () => check('sig-toggle', true), () => check('sig-toggle', false)],
+  ]) {
+    assert.equal(plan(), 'current', name);
+    change();
+    const during = plan();
+    undo();
+    ok(during === 'edited' && plan() === 'current', `${name}: changed, then changed back`);
+  }
+  commit('preset', 'nye');
+  commit('preset', 'birthday');
+  set('mix-beer', '50');
+  ok(plan() === 'edited', 'a different mix alone counts as a change');
+  commit('preset', 'birthday');
+  ok(plan() === 'current', 'until the event brings its own mix back');
+
+  for (const [id, done] of [['share-btn', 'Shared the plan'], ['copy-btn', 'Copied the list'], ['print-btn', 'The printout is the plan']]) {
+    set('guests', '200');
+    await click(id);
+    const edited = $('action-status').textContent;
+    set('guests', '80');
+    const cleared = $('action-status').textContent === '' && root.actionStatus === 'idle';
+    await click(id);
+    const now = $('action-status').textContent;
+    ok(edited === `${done} for 80 guests. ${TAIL}` && cleared && now === (id === 'copy-btn' ? 'Shopping list copied!' : ''), `${id}: warns while edited, takes it back once changed back, and doesn’t warn again`);
+  }
+  ok(printed === 2, 'and it printed both times');
+
+  set('guests', '0');
+  calc();
+  ok(root.state === 'rejected' && root.result === 'outdated', 'a rejected Calculate: outdated');
+  set('guests', '80');
+  ok(root.state === 'shown' && plan() === 'current', 'and typing the old number back makes the plan current');
+
+  commit('guests', '5');
+  commit('nonDrinkers', '5');
+  calc();
+  commit('nonDrinkers', '30');
+  ok(plan() === 'current', 'more non-drinkers than guests: capped to what this plan already used, so nothing changed');
+  await window.happyDOM?.close?.();
+
+  // A crash says nothing about whether the form was edited.
+  const crashed = mount(`${SITE_URL}/?m=c&g=80&h=4&e=birthday&i=m&b=45&w=30&s=25&n=0&c=0`);
+  const c = tools(crashed);
+  crashed.console.error = () => {};
+  const real = crashed.history.replaceState;
+  crashed.history.replaceState = () => { throw new Error('boom'); };
+  c.calc();
+  ok(c.root.state === 'crashed' && c.root.result === 'current', 'a crash with nothing edited: the plan on screen is still current');
+  c.set('guests', '90');
+  const outdated = c.root.result;
+  c.set('guests', '80');
+  ok(outdated === 'outdated' && c.root.result === 'current' && c.root.state === 'crashed' && !c.$('calc-error').hidden, 'edits are followed there too, and the panel stays');
+  crashed.history.replaceState = real;
+  await crashed.happyDOM?.close?.();
+}
+
 // ═══════════════ M. Typing 0 guests is the same mistake as leaving it blank ═══════════════
 {
   console.log('Zero guests:');

@@ -108,6 +108,10 @@ export function encode(inputs: CalculatorInputs): string {
   return p.toString();
 }
 
+/** Whether two sets of inputs are the same plan. The one test of "has it been edited?". */
+export const samePlan = (a: CalculatorInputs, b: CalculatorInputs): boolean =>
+  encode(a) === encode(b);
+
 /** Every query parameter encode() can write. A link with any of them holds a plan. */
 export const PLAN_PARAMS = ['m', 'g', 'h', 'e', 'i', 'b', 'w', 's', 'n', 'c', 'sn'] as const;
 /** Legacy quick links carry these but never used them. */

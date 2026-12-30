@@ -5,6 +5,7 @@
  *   idle ──share pressed──▶ sharing
  *   any ──an attempt ends──▶ afterAttempt()
  *   any ──a new plan is calculated, or Dismiss──▶ idle
+ *   "latest changes aren't included" ──those are undone──▶ idle
  *
  * An attempt can end long after it began, so it carries the plan it was for.
  */
@@ -17,8 +18,8 @@ export type ActionStatus =
   | { kind: 'idle' }
   /** Waiting for the share sheet. `since` (ms): some browsers never say that it closed. */
   | { kind: 'sharing'; since: number }
-  /** `brief`: goes away by itself. */
-  | { kind: 'message'; text: string; brief: boolean }
+  /** `brief`: goes away by itself. `edited`: warns about edits, so goes away with them. */
+  | { kind: 'message'; text: string; brief: boolean; edited?: boolean }
   /** The text itself, ready to copy by hand. `button`: what opened it. */
   | { kind: 'manual'; reason: 'blocked' | 'busy'; text: string; button: 'copy' | 'share' };
 
@@ -56,6 +57,7 @@ export function afterAttempt(
     kind: 'message',
     text: `${done} ${forGuests}. ${NOT_INCLUDED}`,
     brief: false,
+    edited: standing === 'outdated',
   });
   const current = standing === 'current';
 

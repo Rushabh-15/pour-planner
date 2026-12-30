@@ -5,8 +5,9 @@
  *   loading ──started──▶ empty
  *   loading ──failed───▶ failed       (final: only a reload gets out)
  *   empty ──calculated──▶ shown ──edited──▶ stale ──calculated──▶ shown
+ *   stale ──edited, changed back──▶ shown
  *   any ──rejected──▶ rejected        (keeps the earlier plan, if there was one)
- *   rejected ──edited, now valid──▶ stale, or empty without an earlier plan
+ *   rejected ──edited, now valid──▶ stale, shown if changed back, or empty without a plan
  *            ──edited, still not──▶ rejected, with what is missing now
  *   any ──crashed───▶ crashed         (same; only the next calculated clears it)
  *
@@ -35,21 +36,27 @@ export type CalcState =
   | { status: 'failed' }
   /** Nothing calculated yet. */
   | { status: 'empty' }
-  /** The plan on screen matches the form. */
+  /** The plan on screen is what Calculate would give now. */
   | { status: 'shown'; plan: Plan }
-  /** The form was edited after this plan was calculated. */
+  /** The form was edited since, and Calculate would now give another plan. */
   | { status: 'stale'; plan: Plan }
   /** Calculate was pressed with unusable input. */
   | { status: 'rejected'; previous: Plan | null; missing: Missing }
-  /** Something threw; the crash panel is up. `missing`: Calculate was also rejected since. */
-  | { status: 'crashed'; previous: Plan | null; missing: Missing | null };
+  /**
+   * Something threw; the crash panel is up. `missing`: Calculate was also rejected since.
+   * `matches`: the plan on screen is what Calculate would give now, as in `shown`.
+   */
+  | { status: 'crashed'; previous: Plan | null; missing: Missing | null; matches: boolean };
 
 export type CalcEvent =
   /** The island is ready for the user. */
   | { type: 'started' }
   | { type: 'failed' }
-  /** `valid`: the form could be calculated as it now stands. */
-  | { type: 'edited'; valid: true }
+  /**
+   * `valid`: the form could be calculated as it now stands. `matches`: and that would
+   * give the plan on screen (see samePlan in url.ts).
+   */
+  | { type: 'edited'; valid: true; matches: boolean }
   | { type: 'edited'; valid: false; missing: Missing }
   | { type: 'calculated'; plan: Plan }
   | { type: 'rejected'; missing: Missing }
@@ -92,35 +99,41 @@ export function transition(state: CalcState, event: CalcEvent): CalcState {
       return state.status === 'loading' ? EMPTY : state;
     case 'failed':
       return state.status === 'loading' ? FAILED : state;
-    case 'edited':
-      if (state.status === 'shown') return { status: 'stale', plan: state.plan };
+    case 'edited': {
+      const matches = event.valid && event.matches;
+      if (state.status === 'shown') return matches ? state : { status: 'stale', plan: state.plan };
+      if (state.status === 'stale') return matches ? { status: 'shown', plan: state.plan } : state;
       if (state.status === 'rejected') {
         if (!event.valid) {
           return event.missing === state.missing ? state : { ...state, missing: event.missing };
         }
-        return state.previous ? { status: 'stale', plan: state.previous } : EMPTY;
+        return state.previous ? { status: matches ? 'shown' : 'stale', plan: state.previous } : EMPTY;
       }
-      if (state.status === 'crashed' && state.missing !== null) {
-        return { ...state, missing: event.valid ? null : event.missing };
+      if (state.status === 'crashed') {
+        // A blank field is only asked for once Calculate has been rejected.
+        const missing = event.valid || state.missing === null ? null : event.missing;
+        if (missing === state.missing && matches === state.matches) return state;
+        return { ...state, missing, matches };
       }
       return state;
+    }
     case 'calculated':
       return { status: 'shown', plan: event.plan };
     case 'rejected':
       return state.status === 'crashed'
-        ? { ...state, missing: event.missing }
+        ? { ...state, missing: event.missing, matches: false }
         : { status: 'rejected', previous: planOf(state), missing: event.missing };
     case 'crashed':
       return state.status === 'crashed'
         ? state
-        : { status: 'crashed', previous: planOf(state), missing: null };
+        : { status: 'crashed', previous: planOf(state), missing: null, matches: state.status === 'shown' };
   }
 }
 
 /** Everything on screen that depends on the lifecycle. */
 export interface CalcView {
   plan: Plan | null;
-  /** Whether the plan on screen can be trusted to match the form. */
+  /** Whether the plan on screen is what Calculate would give now. */
   result: 'none' | 'current' | 'outdated';
   button: 'Calculate' | 'Recalculate';
   cue: { kind: 'stale' | 'error'; text: string } | null;
@@ -144,7 +157,8 @@ const OUTDATED_TEXT = 'The list below is out of date.';
 
 export function viewOf(state: CalcState): CalcView {
   const plan = planOf(state);
-  const outdated = plan !== null && state.status !== 'shown';
+  const current = state.status === 'shown' || (state.status === 'crashed' && state.matches);
+  const outdated = plan !== null && !current;
   const view: CalcView = {
     plan,
     result: plan === null ? 'none' : outdated ? 'outdated' : 'current',

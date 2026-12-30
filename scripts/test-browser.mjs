@@ -127,6 +127,14 @@ try {
   ok(/5,082/.test(beers[0]) && beers[0] === beers[1], 'a 66/4/30 link: Calculate with nothing changed gives the same list');
 
 
+  await page(`set('guests', '900')`);
+  const edited = await page(`return root.result`);
+  await page(`set('guests', '1000')`);
+  ok(edited === 'outdated' && await page(`return root.result === 'current' && root.state === 'shown' && $('mix-beer').value === '65' && labels() === '66/4/30'`),
+     'its exact mix still counts as unchanged, though the slider can only show 65');
+  const strength = (v) => page(`document.querySelector('[name=intensity][value=${v}]').click(); return root.result`);
+  ok(await strength('light') === 'outdated' && await strength('heavy') === 'current', 'intensity: changed, then changed back');
+
   console.log('Legacy links:');
   for (const [name, link, total] of [
     ['quick', '/?m=q&g=80&h=5&e=wedding&i=h&b=35&w=45&s=20&n=0&c=0', '529'],

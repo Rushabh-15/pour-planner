@@ -1,7 +1,7 @@
 /** Builds the plain-text shopping list used by the Copy button. */
 
 import { money, num, plural } from './format';
-import { SITE_HOST } from '../config/site.config.mjs';
+import { SITE_HOST, SITE_NAME } from '../config/site.config.mjs';
 import { PRESETS } from '../config/calculator.config';
 import { kegSummary } from './render';
 import type { CalcResult } from './types';
@@ -10,7 +10,7 @@ export function toPlainText(r: CalcResult): string {
   const presetLabel = PRESETS.find((p) => p.id === r.inputs.preset)?.label;
   const lines: string[] = [];
 
-  lines.push('How Much Booze — Shopping List');
+  lines.push(`${SITE_NAME} — Shopping List`);
   lines.push('================================');
   lines.push('');
 

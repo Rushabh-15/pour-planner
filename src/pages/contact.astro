@@ -61,8 +61,8 @@ const mailto = `mailto:${CONTACT_EMAIL}`;
           <p class={p}>Prefer a form? Fill this in and it lands straight in our inbox.</p>
           <form action={CONTACT_FORM_ENDPOINT} method="POST" class="mt-6 space-y-5">
             <input type="hidden" name="access_key" value={CONTACT_FORM_ACCESS_KEY} />
-            <input type="hidden" name="subject" value="New message from How Much Booze" />
-            <input type="hidden" name="from_name" value="How Much Booze" />
+            <input type="hidden" name="subject" value="New message from Pour Planner" />
+            <input type="hidden" name="from_name" value="Pour Planner" />
             {/* Honeypot — hidden from people, tempting to bots; submissions with it filled are dropped. */}
             <input
               type="checkbox"

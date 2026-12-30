@@ -1,11 +1,15 @@
 // @ts-check
 /**
- * Where the site lives. The ONE place to change when it gets its own domain:
+ * What the site is called and where it lives.
+ *
+ * SITE_URL is the ONE place to change when it gets its own domain:
  * canonical links, sitemap, robots.txt, social tags, the printed and copied
  * lists, and the check that keeps Analytics to the live site all read this.
  *
  * Plain .mjs so astro.config.mjs and the test scripts can import it too.
  */
+
+export const SITE_NAME = 'Pour Planner';
 
 /** Origin only: https, no trailing slash. */
 export const SITE_URL = 'https://howmuchbooze.rushabhchiparikar5.workers.dev';

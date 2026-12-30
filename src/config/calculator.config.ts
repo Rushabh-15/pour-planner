@@ -1,5 +1,5 @@
 /**
- * How Much Booze — SINGLE SOURCE OF TRUTH for every tunable number.
+ * Pour Planner — SINGLE SOURCE OF TRUTH for every tunable number.
  *
  * Conversions, ratios, per-person rules, packaging sizes, prices, presets and
  * limits all live here. Change a value here and the whole calculator + UI

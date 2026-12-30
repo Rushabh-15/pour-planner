@@ -3,6 +3,8 @@
  * island never has to guess what happened from a boolean or a caught error.
  */
 
+import { SITE_NAME } from '../config/site.config.mjs';
+
 export type ShareOutcome =
   /** Handed to the system share sheet. */
   | 'shared'
@@ -40,7 +42,7 @@ export async function copyText(text: string): Promise<boolean> {
 export async function shareLink(url: string): Promise<ShareOutcome> {
   if (navigator.share) {
     try {
-      await navigator.share({ title: 'How Much Booze', text: 'My party shopping list', url });
+      await navigator.share({ title: SITE_NAME, text: 'My party shopping list', url });
       return 'shared';
     } catch (err) {
       if ((err as { name?: string } | null)?.name === 'AbortError') return 'cancelled';

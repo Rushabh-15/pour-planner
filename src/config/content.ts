@@ -13,10 +13,11 @@
  * how much alcohol for 50 / 100 guests.
  */
 
-import { SITE_URL } from './site.config.mjs';
+import { SITE_NAME, SITE_URL } from './site.config.mjs';
 
 export const SITE = {
-  name: 'How Much Booze',
+  name: SITE_NAME,
+  title: `${SITE_NAME} – Party Drinks Calculator`,
   url: SITE_URL,
   tagline: 'The free party alcohol calculator that builds your shopping list.',
   description:
@@ -45,8 +46,8 @@ export interface PageMeta {
 
 export const PAGE: Record<'home' | 'wedding' | 'about' | 'privacy' | 'terms' | 'contact', PageMeta> = {
   home: {
-    title: 'Party Alcohol Calculator | How Much Alcohol for a Party',
-    ogTitle: 'Party Alcohol Calculator – How Much Alcohol to Buy for a Party',
+    title: SITE.title,
+    ogTitle: SITE.title,
     description: SITE.description,
   },
   wedding: {
@@ -57,31 +58,31 @@ export const PAGE: Record<'home' | 'wedding' | 'about' | 'privacy' | 'terms' | '
       'exact bar shopping list: beer, wine, spirits, a signature cocktail, mixers, ice and cups.',
   },
   about: {
-    title: 'About | How Much Booze Party Alcohol Calculator',
-    ogTitle: 'About How Much Booze — the free party alcohol calculator',
+    title: 'About | Pour Planner',
+    ogTitle: 'About Pour Planner — the free party alcohol calculator',
     description:
-      'How Much Booze is a free party & wedding alcohol calculator that turns your guest ' +
+      'Pour Planner is a free party & wedding alcohol calculator that turns your guest ' +
       'count into an exact shopping list. Learn what it does and why we built it.',
   },
   privacy: {
-    title: 'Privacy Policy | How Much Booze',
-    ogTitle: 'Privacy Policy — How Much Booze',
+    title: 'Privacy Policy | Pour Planner',
+    ogTitle: 'Privacy Policy — Pour Planner',
     description:
-      'What How Much Booze does with your information: the math runs in your browser, your plan is ' +
+      'What Pour Planner does with your information: the math runs in your browser, your plan is ' +
       'kept in the page address, and Google Analytics runs only if you allow it.',
   },
   terms: {
-    title: 'Terms & Conditions | How Much Booze',
-    ogTitle: 'Terms & Conditions — How Much Booze',
+    title: 'Terms & Conditions | Pour Planner',
+    ogTitle: 'Terms & Conditions — Pour Planner',
     description:
-      'The terms for using How Much Booze. The calculator gives planning estimates only, with no ' +
+      'The terms for using Pour Planner. The calculator gives planning estimates only, with no ' +
       'guarantee of accuracy — please drink responsibly and follow your local laws.',
   },
   contact: {
-    title: 'Contact | How Much Booze',
-    ogTitle: 'Contact How Much Booze',
+    title: 'Contact | Pour Planner',
+    ogTitle: 'Contact Pour Planner',
     description:
-      'Get in touch with How Much Booze. Questions, feedback and corrections about the party & ' +
+      'Get in touch with Pour Planner. Questions, feedback and corrections about the party & ' +
       'wedding alcohol calculator are welcome.',
   },
 };

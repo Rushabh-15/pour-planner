@@ -546,4 +546,27 @@ function mountForSharing({ share, clipboardWorks = true }) {
   ok(unfinished.length === 0, `no [placeholder] text on any page${unfinished.length ? `: ${unfinished.join(' ')}` : ''}`);
 }
 
+// ═══════════════ S. One name, everywhere ═══════════════
+{
+  console.log('Name:');
+  const files = ['index.html', 'wedding-alcohol-calculator/index.html', 'about/index.html', 'contact/index.html', 'privacy/index.html', 'terms/index.html', '404.html', '500.html'];
+  const pages = files.map(readPage);
+  ok(/<title>Pour Planner – Party Drinks Calculator<\/title>/.test(pages[0]) && /property="og:title" content="Pour Planner – Party Drinks Calculator"/.test(pages[0]), 'home page title');
+  ok(pages.every((p) => p.includes('property="og:site_name" content="Pour Planner"') && /<header[\s\S]*Pour Planner[\s\S]*<\/header>/.test(p) && /<footer[\s\S]*Pour Planner[\s\S]*<\/footer>/.test(p)), 'header, footer and metadata');
+  const window = mount(`${SITE_URL}/`);
+  const { $, calc } = tools(window);
+  let copied = '', shared = {};
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { copied = t; } } });
+  Object.defineProperty(window.navigator, 'share', { configurable: true, value: async (d) => { shared = d; } });
+  calc();
+  $('copy-btn').click();
+  $('share-btn').click();
+  await wait(20);
+  ok(copied.startsWith('Pour Planner — Shopping List') && shared.title === 'Pour Planner', 'copied list and share sheet');
+  ok(window.document.querySelector('.print-brand')?.textContent === 'Pour Planner', 'printed list');
+  // The site address is checked on its own above.
+  const old = pages.concat(bundled).map((p) => p.replaceAll(new URL(SITE_URL).host, '')).join(' ').match(/.{0,30}booze.{0,20}/gi);
+  ok(!old, `the old name is gone from every page and the script${old ? `: ${old[0]}` : ''}`);
+}
+
 console.log(`\n${pass} interaction checks passed.`);

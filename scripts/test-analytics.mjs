@@ -183,7 +183,7 @@ async function allowWithPlan(gtag, label) {
     report(`Allow while a plan is in the address, ${label} → Calculate twice, scroll, follow an in-page link`, v);
     ok(address === `/?${PLAN}`, 'the address bar holds the plan the whole time');
     ok(views.length === 1, `one page view (got ${views.length})`);
-    ok(views[0]?.at === `/?${TAGS}` && /Party Alcohol Calculator/.test(views[0].title), `it reports the page and campaign tags (${views[0]?.at})`);
+    ok(views[0]?.at === `/?${TAGS}` && /^Pour Planner/.test(views[0].title), `it reports the page and campaign tags (${views[0]?.at})`);
     const names = stored.cookies.map(([name]) => name).sort().join();
     // The privacy page lists these by name; update it if this ever changes.
     ok(v.events().every((e) => e.en === 'page_view'), `the page view is all that is sent (got ${v.events().map((e) => e.en).join()})`);

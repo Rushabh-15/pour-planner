@@ -55,7 +55,7 @@ export async function launchChrome() {
   ].find((p) => p && existsSync(p));
   if (!chromePath) throw new Error('Chrome not found — set CHROME_PATH to run the browser checks.');
 
-  const profile = mkdtempSync(join(tmpdir(), 'hmb-chrome-'));
+  const profile = mkdtempSync(join(tmpdir(), 'pour-planner-chrome-'));
   const chrome = spawn(chromePath, [
     '--headless=new', '--remote-debugging-port=0', '--no-first-run', `--user-data-dir=${profile}`,
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', 'about:blank',

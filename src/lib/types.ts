@@ -1,5 +1,5 @@
 /**
- * Shared types for the How Much Booze calculator.
+ * Shared types for the Pour Planner calculator.
  * Kept dependency-free so both server (Astro frontmatter) and client can import.
  */
 

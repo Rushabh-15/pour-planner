@@ -13,7 +13,7 @@ import {
   affiliateUrl,
 } from '../config/affiliate.config';
 import { PRESETS } from '../config/calculator.config';
-import { SITE_HOST } from '../config/site.config.mjs';
+import { SITE_HOST, SITE_NAME } from '../config/site.config.mjs';
 import { money, num, plural } from './format';
 import type { CalcResult, KegComparison } from './types';
 
@@ -240,7 +240,7 @@ export function renderPrintSheet(r: CalcResult, generatedOn: string): string {
     <div class="print-head print-avoid">
       <div class="print-head-row">
         <div>
-          <p class="print-brand">How Much Booze</p>
+          <p class="print-brand">${escapeHtml(SITE_NAME)}</p>
           <p class="print-title">Party Shopping List</p>
         </div>
         <div class="print-total-wrap">

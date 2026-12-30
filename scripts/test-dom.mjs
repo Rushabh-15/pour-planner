@@ -447,6 +447,35 @@ for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=
   ok(notes.ignored[0] === 'utm_source' && notes.defaulted[0] === 'i' && notes.clamped[0] === 'n',
      'data-link-notes lists what was ignored, defaulted and clamped');
   await window.happyDOM?.close?.();
+
+  // They describe the link, so they last as long as its plan does.
+  const LINK = '?m=c&g=80&h=abc&e=bbq&i=m&b=70&w=15&s=15&n=0&c=0&utm_source=x';
+  const opened = mount(`${SITE_URL}/${LINK}`);
+  const t = tools(opened);
+  const kept = t.root.linkNotes;
+  ok(/"defaulted":\["h"\]/.test(kept) && t.query() === '?m=c&g=80&h=4&e=bbq&i=m&b=70&w=15&s=15&n=0&c=0', 'the address is cleaned up straight away, the notes stay');
+  opened.console.error = () => {};
+  t.set('guests', '');
+  t.calc();
+  ok(t.root.state === 'rejected' && t.root.linkNotes === kept, 'a rejected Calculate keeps them');
+  t.set('guests', '90');
+  const real = opened.history.replaceState;
+  opened.history.replaceState = () => { throw new Error('boom'); };
+  t.calc();
+  opened.history.replaceState = real;
+  ok(t.root.state === 'crashed' && t.root.linkNotes === kept, 'so does a crash');
+  t.calc();
+  ok(t.root.state === 'shown' && !('linkNotes' in t.root) && /[?&]g=90&h=4&/.test(t.query()) && !/utm/.test(t.query()), 'a new plan clears them, and takes over the address');
+  await opened.happyDOM?.close?.();
+
+  const needs = mount(`${SITE_URL}/?m=c&g=abc&h=4&e=bbq&i=m&b=70&w=15&s=15&n=0&c=0`);
+  const n = tools(needs);
+  const asked = 'linkNotes' in n.root && !n.$('calc-status').hidden;
+  n.set('guests', '50');
+  n.calc();
+  ok(asked && !('linkNotes' in n.root) && n.$('calc-status').hidden && !n.$('guests').hasAttribute('aria-invalid'), 'the message that asks for a missing value goes with them');
+  await needs.happyDOM?.close?.();
+
   const plain = mount(`${SITE_URL}/`);
   ok(!('linkNotes' in tools(plain).root), 'no attribute when there is nothing to report');
   await plain.happyDOM?.close?.();

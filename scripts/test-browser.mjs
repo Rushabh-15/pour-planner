@@ -206,6 +206,28 @@ try {
     ok(await page(`return ['beer', 'wine', 'spirits'].map((d) => $('mix-' + d).value).join('/') === labels()`), 'and the sliders agree with their labels');
   }
 
+  console.log('Link notes, on Back:');
+  const NOTED = '/?m=c&g=80&h=abc&e=bbq&i=m&b=70&w=15&s=15&n=6&c=0';
+  const notes = `(root.linkNotes ? JSON.parse(root.linkNotes).defaulted.join() : 'none')`;
+  const plan = `[$('out-summary').textContent.match(/\\d+ guests/)?.[0], ${notes}].join(' ')`;
+  for (const [name, forget] of [['kept in memory', ''], ['not kept in memory', `addEventListener('unload', () => {});`]]) {
+    await open(NOTED);
+    await page(`${forget} setTimeout(() => { location.href = '/about/'; })`);
+    await until(`location.pathname === '/about/' && document.readyState === 'complete'`, 'About');
+    await page(`setTimeout(() => history.back())`);
+    await until(`location.pathname === '/' && document.readyState === 'complete' && root.state !== 'loading'`, 'Back');
+    ok(await page(`return ${plan}`) === '80 guests h', `left and came back, page ${name}: the notes are there`);
+  }
+  await open(NOTED);
+  const hop = (id) => page(`document.querySelector('header a[href="#${id}"]').click(); return ${plan}`);
+  const goBack = async () => { await page(`setTimeout(() => history.back())`); await wait(300); return page(`return ${plan}`); };
+  ok(await hop('faq') === '80 guests h' && await goBack() === '80 guests h', 'a same-page link and Back keep them');
+  await hop('calculator');
+  ok(await page(`calc(); return ${plan}`) === '80 guests none' && await goBack() === '80 guests h', 'confirmed with Calculate: cleared. Back at the original link: there again');
+  await hop('calculator');
+  await page(`set('guests', '150'); calc()`);
+  ok(await goBack() === '150 guests none' && await page(`return query('g') === '150' && query('h') === '4'`), 'Back with another plan on screen: that plan and its address stay, without the notes');
+
   console.log('Slow script:');
   const SHARED = '/' + PLAN;
   const look = `({ state: root.state, cue: $('calc-status').checkVisibility() ? $('calc-status').innerText : '', panel: $('calc-error').checkVisibility() ? $('calc-error').innerText : '',

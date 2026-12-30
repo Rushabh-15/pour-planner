@@ -34,6 +34,7 @@ import {
   samePlan,
   sanitizeInputs,
 } from '../lib/url';
+import type { LinkNotes } from '../lib/url';
 import {
   renderShoppingList,
   renderBreakdown,
@@ -251,15 +252,31 @@ if (form) {
     if (painted) printSheetEl.innerHTML = renderPrintSheet(painted.result, printDate());
   });
 
-  /** The URL always mirrors the plan on screen (shareable, no storage). */
-  function syncUrl(inputs: CalculatorInputs) {
-    history.replaceState(null, '', `${location.pathname}?${encode(inputs)}`);
+  let linkNotes: LinkNotes | null = null; // what data-link-notes says
+  /**
+   * The URL always mirrors the plan on screen (shareable, no storage). `notes` are the
+   * link's, while its plan is the one on screen. The clean address no longer shows
+   * them, so they stay with the history entry, for Back and reload to find.
+   */
+  function syncUrl(inputs: CalculatorInputs, notes: LinkNotes | null, hash = '') {
+    history.replaceState({ linkNotes: notes }, '', `${location.pathname}?${encode(inputs)}${hash}`);
+    showLinkNotes(notes);
   }
-  // Back from a same-page link (#faq) can bring back the address of an earlier plan.
+  /** Tell agents and tests which link parameters weren't used as given. */
+  function showLinkNotes(notes: LinkNotes | null) {
+    linkNotes = notes && Object.values(notes).some((params) => params.length > 0) ? notes : null;
+    if (linkNotes) rootEl.dataset.linkNotes = JSON.stringify(linkNotes);
+    else delete rootEl.dataset.linkNotes;
+  }
+
+  // A same-page link (#faq) makes a new history entry for the plan on screen, and Back
+  // can bring back one that held an earlier plan.
   window.addEventListener('popstate', () => {
     const plan = planOf(state);
-    if (!plan || location.search === `?${encode(plan.inputs)}`) return;
-    history.replaceState(null, '', `${location.pathname}?${encode(plan.inputs)}${location.hash}`);
+    if (!plan) return;
+    const sameAddress = location.search === `?${encode(plan.inputs)}`;
+    const notes = sameAddress && history.state ? history.state.linkNotes : linkNotes;
+    syncUrl(plan.inputs, notes, location.hash);
   });
 
   /**
@@ -320,7 +337,7 @@ if (form) {
         ? ''
         : `Non-drinkers can’t outnumber guests, so we counted ${num(inputs.nonDrinkers)} instead of ${num(entered)}.`;
       setAction(IDLE); // it was about the previous plan
-      syncUrl(inputs);
+      syncUrl(inputs, null);
       crashes = 0;
     } catch (err) {
       crash(err);
@@ -520,11 +537,8 @@ if (form) {
   const inputs =
     entry.kind === 'fresh' ? sanitizeInputs(inputsForPreset(pageDefault)) : entry.inputs;
 
-  // Tell agents and tests which link parameters weren't used as given.
-  if (Object.values(entry.notes).some((params) => params.length > 0)) {
-    rootEl.dataset.linkNotes = JSON.stringify(entry.notes);
-  }
-
+  const notes: LinkNotes = history.state?.linkNotes ?? entry.notes;
+  showLinkNotes(notes);
   writeForm(inputs);
   setPresetBlurb();
   applySigVisibility();
@@ -545,7 +559,7 @@ if (form) {
   try {
     if (entry.kind === 'plan') {
       dispatch({ type: 'calculated', plan: { inputs, result: calculate(inputs) } });
-      syncUrl(inputs); // normalise the URL to the sanitized inputs
+      syncUrl(inputs, notes); // normalise the URL to the sanitized inputs
     }
     if (entry.kind === 'incomplete') dispatch({ type: 'rejected', missing: entry.missing });
 

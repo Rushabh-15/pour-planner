@@ -418,4 +418,12 @@ function mountForSharing({ share, clipboardWorks = true }) {
   await broken.window.happyDOM?.close?.();
 }
 
+{
+  const cancelled = mountForSharing({ share: async (w) => { throw new w.DOMException('cancelled', 'AbortError'); } });
+  await cancelled.click('share-btn');
+  ok(cancelled.log.copied.length === 0, 'cancelling the share sheet leaves the clipboard alone');
+  ok(cancelled.$('action-status').textContent === '', 'and shows no success message');
+  await cancelled.window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

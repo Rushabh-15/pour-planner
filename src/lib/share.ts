@@ -6,6 +6,8 @@
 export type ShareOutcome =
   /** Handed to the system share sheet. */
   | 'shared'
+  /** The user closed the share sheet: do nothing more. */
+  | 'cancelled'
   /** On the clipboard. */
   | 'copied'
   /** Neither was possible. */
@@ -40,8 +42,9 @@ export async function shareLink(url: string): Promise<ShareOutcome> {
     try {
       await navigator.share({ title: 'How Much Booze', text: 'My party shopping list', url });
       return 'shared';
-    } catch {
-      /* cancelled or failed — fall back to clipboard */
+    } catch (err) {
+      if ((err as { name?: string } | null)?.name === 'AbortError') return 'cancelled';
+      /* the sheet isn't usable here — fall back to clipboard */
     }
   }
   return (await copyText(url)) ? 'copied' : 'blocked';

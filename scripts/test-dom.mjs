@@ -262,4 +262,22 @@ function tools(window) {
   await window.happyDOM?.close?.();
 }
 
+// ═══════════════ F. Clearing Guests keeps the non-drinkers count ═══════════════
+{
+  console.log('Clearing Guests:');
+  const window = mount('https://howmuchbooze.com/');
+  const { $, commit, calc, query } = tools(window);
+  commit('nonDrinkers', '10');
+  commit('guests', '');
+  ok($('nonDrinkers').value === '10', 'leaving a blank Guests field keeps the non-drinkers count');
+  calc();
+  ok($('nonDrinkers').value === '10', 'a rejected Calculate keeps it too');
+  commit('guests', '50');
+  calc();
+  ok(/[?&]n=10\b/.test(query()), 'and it is used once Guests is filled in');
+  commit('guests', '5');
+  ok($('nonDrinkers').value === '5', 'non-drinkers still cannot exceed a real guest count');
+  await window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

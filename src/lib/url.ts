@@ -59,7 +59,8 @@ export function sanitizeInputs(raw: CalculatorInputs): CalculatorInputs {
   const nonDrinkers = clamp(
     Math.round(raw.nonDrinkers),
     LIMITS.nonDrinkers.min,
-    Math.min(LIMITS.nonDrinkers.max, guests), // can't have more DDs than guests
+    // Can't have more DDs than guests — but a blank guest count (NaN) is no cap.
+    Number.isNaN(guests) ? LIMITS.nonDrinkers.max : Math.min(LIMITS.nonDrinkers.max, guests),
   );
   return {
     mode: raw.mode,

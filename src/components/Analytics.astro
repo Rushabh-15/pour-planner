@@ -1,22 +1,25 @@
 ---
 /**
- * Google Analytics.
+ * Google Analytics, without the plan.
  *
  * The calculator keeps the plan in the query string, and gtag.js reads the
  * address in more ways than its settings can override. So:
  *
- *   1. Only campaign tags and ad click IDs are treated as public.
+ *   1. page_location and page_referrer are cleaned: campaign tags and ad click
+ *      IDs only. (Every hit from this page then carries the cleaned address.)
  *   2. The plan stays out of the address bar until gtag.js has started, because
  *      its site search reads `s=` (our spirits share) from there at start-up.
  *      Meanwhile the plan is parked in history.state, so a reload keeps it.
  *   3. gtag.js never hears about later address changes. It would report each one
  *      as a page view, with the full address.
+ *
+ * `npm run test:analytics` proves this against the real gtag.js.
  */
 import { AD_CLICK_IDS, GA_ID, GTAG_WAIT_MS } from '../config/analytics.config';
 ---
 
 <script is:inline define:vars={{ GA_ID, AD_CLICK_IDS, GTAG_WAIT_MS }}>
-  // ── 1. what may stay in the address bar meanwhile ─────────────────────────────────────────────
+  // ── 1. what Analytics may see ─────────────────────────────────────────────
   const params = [...new URLSearchParams(location.search)];
   const allowed = params.filter(([key]) => key.startsWith('utm_') || AD_CLICK_IDS.includes(key));
   const cleanQuery = allowed.length ? '?' + new URLSearchParams(allowed) : '';
@@ -27,7 +30,8 @@ import { AD_CLICK_IDS, GA_ID, GTAG_WAIT_MS } from '../config/analytics.config';
   };
   gtag('js', new Date());
   gtag('config', GA_ID, {
-    page_location: location.href,
+    page_location: location.origin + location.pathname + cleanQuery,
+    page_referrer: document.referrer.replace(/[?#].*$/, ''),
   });
 
   // ── 2. when the address bar may show the plan ─────────────────────────────

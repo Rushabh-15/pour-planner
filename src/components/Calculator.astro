@@ -74,10 +74,13 @@ const N = LIMITS.nonDrinkers;
       they note which fields were edited and whether Calculate was pressed, and
       stop the browser submitting the form itself (which would reload the page and
       lose what was typed). The script replays both, then removes them.
+      `action` is spelled out because it otherwise reads as the full address, plan
+      included, which Analytics' form tracking would report.
     -->
     <form
       id="calc-form"
       data-default-preset={presetId}
+      action={Astro.url.pathname}
       class="rounded-xl border border-hairline bg-canvas p-6 shadow-card sm:p-7"
       novalidate
       oninput="(this.early ??= []).push(event.target)"

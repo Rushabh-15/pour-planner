@@ -116,8 +116,8 @@ function report(name, v) {
   for (const r of v.requests) if (!r.url.includes('/collect')) console.log('    other request:', r.url.slice(0, 160));
 }
 const noLeak = (v) => {
-  const found = leaks(v).filter((leak) => leak.startsWith('site search'));
-  ok(found.length === 0, `nothing recorded as a site search${found.length ? ` — LEAKED:\n      ${[...new Set(found)].join('\n      ')}` : ''}`);
+  const found = leaks(v);
+  ok(found.length === 0, `no plan data in any request${found.length ? ` — LEAKED:\n      ${[...new Set(found)].join('\n      ')}` : ''}`);
 };
 
 const SETTLE = 7000; // gtag holds events for up to 5s to batch them
@@ -149,6 +149,7 @@ async function freshVisit() {
     ok(before === 1, `one page view for the page load, none for the plan changes (got ${before})`);
     ok(v.named('page_view').length === 2, `and one for the About page (got ${v.named('page_view').length})`);
     const about = v.named('page_view').at(-1);
+    ok(about.dl === `${server.base}/about/` && about.dr === `${server.base}/`, 'About reports its address and the page it came from, without the plan');
     ok(v.named('form_start').length > 0, 'form tracking did fire, so it is covered here');
     noLeak(v);
   };
@@ -176,6 +177,7 @@ async function sharedLink(gtag, label) {
     ok(names === `_ga,_ga_${GA_ID.slice(2)}`, `the only things stored are the two Analytics cookies (got ${names})`);
     ok(stored.every(([, days]) => days <= 400), `which last ${stored.map(([, days]) => days).join(' and ')} days`);
     ok(views.length === 1, `one page view (got ${views.length})`);
+    ok(views[0]?.dl === `${server.base}/?${TAGS}`, `it reports the campaign tags and click ID (${views[0]?.dl.replace(server.base, '')})`);
     ok(v.named('form_start').length > 0, 'editing the shared plan was tracked, so it is covered here');
     noLeak(v);
   };

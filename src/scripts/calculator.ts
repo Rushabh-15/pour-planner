@@ -412,7 +412,7 @@ if (form) {
   });
 
   // ── anything the user did before this script loaded ──────────────────────
-  // Recorded by the inline handlers on the form (Calculator.astro). Read it
+  // Recorded by the inline script in the form (Calculator.astro). Read it
   // before writeForm() runs, and replay it through the normal listeners after.
   type Field = HTMLInputElement | HTMLSelectElement;
   function takeEarlyEdits(): () => void {

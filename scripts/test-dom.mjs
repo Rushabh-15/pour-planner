@@ -382,8 +382,8 @@ for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=
 {
   console.log('Before the script loads:');
   for (const page of ['index.html', 'wedding-alcohol-calculator/index.html']) {
-    const tag = readPage(page).match(/<form[^>]*id="calc-form"[^>]*>/)[0];
-    ok(/onsubmit="[^"]*return false"/.test(tag) && /oninput="/.test(tag), `${page}: early edits and Calculate are recorded, not submitted`);
+    const opening = readPage(page).match(/<form[^>]*id="calc-form"[^>]*>[\s\S]*?<\/script>/)[0];
+    ok(/onsubmit =[\s\S]*return false/.test(opening) && /oninput =/.test(opening) && !/<input|<button/.test(opening), `${page}: early edits and Calculate are recorded, not submitted`);
   }
 }
 

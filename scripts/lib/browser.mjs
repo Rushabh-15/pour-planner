@@ -24,7 +24,7 @@ export function checker() {
 }
 
 /** Serve dist/. `beforeScript()` may return a promise that holds back .js files. */
-export async function serveDist(beforeScript = () => {}) {
+export async function serveDist(beforeScript = async () => {}) {
   const server = http.createServer(async (req, res) => {
     let file = join(dist, new URL(req.url, 'http://x').pathname);
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');

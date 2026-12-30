@@ -378,4 +378,13 @@ for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=
   await plain.happyDOM?.close?.();
 }
 
+// ═══════════════ K. The server HTML never lets the browser submit the form itself ═══════════════
+{
+  console.log('Before the script loads:');
+  for (const page of ['index.html', 'wedding-alcohol-calculator/index.html']) {
+    const tag = readPage(page).match(/<form[^>]*id="calc-form"[^>]*>/)[0];
+    ok(/onsubmit="[^"]*return false"/.test(tag) && /oninput="/.test(tag), `${page}: early edits and Calculate are recorded, not submitted`);
+  }
+}
+
 console.log(`\n${pass} interaction checks passed.`);

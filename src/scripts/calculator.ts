@@ -410,12 +410,40 @@ if (form) {
     status(ok ? 'Shareable link copied!' : url);
   });
 
+  // ── anything the user did before this script loaded ──────────────────────
+  // Recorded by the inline handlers on the form (Calculator.astro). Read it
+  // before writeForm() runs, and replay it through the normal listeners after.
+  type Field = HTMLInputElement | HTMLSelectElement;
+  function takeEarlyEdits(): () => void {
+    const events = (form as HTMLFormElement & { early?: Field[] }).early ?? [];
+    // One entry per field, in the order each was last touched.
+    const fields = [...new Set([...events].reverse())].reverse();
+    const edits = fields.map((el) => ({
+      el,
+      value: el.value,
+      checked: el instanceof HTMLInputElement && el.checked,
+    }));
+    form!.oninput = null;
+    form!.onsubmit = null;
+    return () => {
+      for (const { el, value, checked } of edits) {
+        if (el.type === 'checkbox' || el.type === 'radio') (el as HTMLInputElement).checked = checked;
+        else el.value = value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        // A number still being typed isn't finished: its own change event will follow.
+        const typing = el.type === 'number' && el === document.activeElement;
+        if (!typing) el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    };
+  }
+
   // ── init ─────────────────────────────────────────────────────────────────
   // A shared link restores its inputs AND shows their result. A fresh visit
   // seeds the form with the page's default event but shows the empty state —
   // nothing is calculated until the user asks. A throw here falls back to the
   // friendly inline error panel.
   try {
+    const replayEarlyEdits = takeEarlyEdits();
     const entry = readLink(window.location.search);
     const pageDefault = form.dataset.defaultPreset as Exclude<PresetId, 'custom'> | undefined;
     const inputs =
@@ -438,6 +466,9 @@ if (form) {
       syncUrl(inputs); // normalise the URL to the sanitized inputs
     }
     if (entry.kind === 'needs-guests') dispatch({ type: 'rejected' });
+
+    replayEarlyEdits();
+    if (form.dataset.queued !== undefined) runCalculate();
   } catch (err) {
     crash(err);
   }

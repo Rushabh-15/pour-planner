@@ -69,6 +69,7 @@ src/
 scripts/
 ├── generate-og.mjs            # builds public/og.png + apple-touch-icon at prebuild
 ├── test-calc.mjs              # pure logic tests
+├── test-browser.mjs           # checks that need a real Chrome (optional)
 └── test-dom.mjs               # island integration tests (happy-dom)
 ```
 
@@ -99,6 +100,7 @@ With the flag off, copy/print/share all work and no buy buttons or ad slots appe
 | `npm run preview` | Preview the production build locally                        |
 | `npm run check`   | Type-check (`astro check`)                                  |
 | `npm test`        | Logic tests + build + island integration tests              |
+| `npm run test:browser` | Extra checks in an installed Chrome (after a build) |
 | `npm run deploy`  | Build and deploy to Cloudflare Workers (`wrangler deploy`)  |
 | `npm run og`      | Regenerate `public/og.png` + icons                          |
 

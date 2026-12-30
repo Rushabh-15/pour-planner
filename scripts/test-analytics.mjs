@@ -301,6 +301,41 @@ async function cannotStore() {
   };
 }
 
+async function noThanksNotSaved() {
+  const broken = (...names) => names.map((name) => `Storage.prototype.${name} = () => { throw new DOMException('no', 'QuotaExceededError'); };`).join('');
+  const results = [];
+  for (const breaks of [broken('setItem'), broken('setItem', 'removeItem')]) {
+    const v = await visitor();
+    await v.go('/');
+    await v.evaluate(`choose('allowed')`);
+    await wait(1500);
+    const before = v.requests.length;
+    await v.evaluate(`${breaks} $('cookie-settings').click(); choose('denied')`);
+    const look = `return { on: frame() !== null, open: !$('consent').hidden, note: $('consent-note').textContent, said: $('consent-announce').textContent, saved: localStorage.getItem('analytics-consent') }`;
+    const after = await v.evaluate(look);
+    // Leaving and coming Back to this same page, kept in memory.
+    await v.evaluate(`dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
+    const back = await v.evaluate(look);
+    await wait(500);
+    const quiet = v.requests.length === before;
+    let next = null;
+    if (after.saved === null) {
+      await v.follow('/about/');
+      next = await v.evaluate(look);
+    }
+    results.push({ v, after, back, quiet, next, stored: await v.stored() });
+  }
+  return () => {
+    const [removed, stuck] = results;
+    report('Allow, then No thanks that can’t be saved', removed.v);
+    ok(!removed.after.on && removed.after.saved === null && removed.after.said === 'Analytics is off.', 'the earlier Allow is removed instead');
+    ok(!removed.next.on && removed.next.open, 'so the next page has no Analytics, and asks again');
+    ok(!stuck.after.on && stuck.after.open && /couldn’t save this choice/.test(stuck.after.note) && stuck.after.said === stuck.after.note, `if that fails too, it says so: "${stuck.after.note}"`);
+    ok(!stuck.back.on && stuck.after.saved === 'allowed', 'and Analytics stays off on this page, also after Back');
+    ok(removed.quiet && stuck.quiet && stuck.stored.cookies.length === 0, 'nothing more is sent, and no cookies are left');
+  };
+}
+
 async function elsewhere() {
   const v = await visitor();
   await v.go('/', localhost.base);
@@ -337,6 +372,7 @@ try {
     changeOfMind(),
     changeElsewhere(),
     cannotStore(),
+    noThanksNotSaved(),
     elsewhere(),
     blocked(),
   ]);

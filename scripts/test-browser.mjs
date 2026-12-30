@@ -94,6 +94,15 @@ try {
   ok(await page(`return $('consent').hidden && document.activeElement.id === 'cookie-settings'`), 'keyboard: Enter answers, and focus returns to Cookie settings');
   ok(await page(`return $('consent-announce').textContent === 'Analytics is off.' && $('consent-announce').getAttribute('role') === 'status'`),
      'screen readers: the result is announced');
+
+  // The same key changing in another tab, while the settings are open here.
+  const elsewhere = (change) => `${change}; dispatchEvent(new StorageEvent('storage', { key: 'analytics-consent' }))`;
+  const status = `[$('consent').hidden ? 'closed' : 'open', $('consent-note').textContent, $('consent-announce').textContent, document.activeElement.id].join('|')`;
+  const reopen = `document.querySelector('[data-consent="allowed"]').click(); $('cookie-settings').click()`;
+  ok(await page(`${reopen}; ${elsewhere(`localStorage.removeItem('analytics-consent')`)}; return ${status}`) === 'open|||consent', 'storage cleared in another tab: no longer says Analytics is on, focus stays');
+  ok(await page(`${reopen}; ${elsewhere(`localStorage.setItem('analytics-consent', 'denied')`)}; return ${status}`) === 'closed|Analytics is off.|Analytics is off.|cookie-settings', 'answered in another tab: closes, and focus returns to Cookie settings');
+  ok(await page(`${reopen}; $('guests').focus(); ${elsewhere(`localStorage.setItem('analytics-consent', 'denied')`)}; return ${status}`) === 'closed|Analytics is off.|Analytics is off.|guests', 'unless the visitor has moved on: then focus stays where it is');
+
   await open('/about/', undefined);
   ok(await page(`return $('consent').hidden`), 'the answer holds on the next page');
 

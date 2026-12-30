@@ -20,6 +20,8 @@ const STATUS: Record<Consent, string> = {
 
 let consent = readConsent();
 let opener: HTMLElement | null = null; // what opened the settings, to return to
+/** "No thanks" holds for this page only: an earlier "Allow" is stuck in storage. */
+let unsavedNo = false;
 
 function apply() {
   if (consent === 'allowed') startAnalytics();
@@ -42,11 +44,14 @@ function close() {
 
 function answer(choice: 'allowed' | 'denied') {
   consent = saveConsent(choice);
+  unsavedNo = consent === 'denied' && readConsent() === 'allowed';
   apply();
   announce.textContent = STATUS[consent];
-  if (consent === choice) close();
+  if (consent === choice && !unsavedNo) close();
   else {
-    const problem = 'Your browser can’t store this choice, so Analytics stays off.';
+    const problem = unsavedNo
+      ? 'Your browser couldn’t save this choice. Analytics is off on this page, but it may be on again on the next one.'
+      : 'Your browser can’t store this choice, so Analytics stays off.';
     showNote(problem);
     announce.textContent = problem;
   }
@@ -69,15 +74,23 @@ document.getElementById('cookie-settings')?.addEventListener('click', (event) =>
 /** Answered on another page or tab: follow it here too. */
 function follow() {
   consent = readConsent();
+  unsavedNo = false;
   apply();
-  banner.hidden = consent !== 'unset';
+  showNote(STATUS[consent]);
+  if (announce.textContent) announce.textContent = STATUS[consent];
+  if (consent === 'unset') banner.hidden = false;
+  else {
+    // Focus only has to go somewhere if it is in the banner that closes.
+    if (!banner.contains(document.activeElement)) opener = null;
+    close();
+  }
 }
 window.addEventListener('storage', (event) => {
   if (event.key === CONSENT_KEY || event.key === null) follow();
 });
 // Back can bring this page back from memory, just as it was before the answer.
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) follow();
+  if (event.persisted && !(unsavedNo && readConsent() === 'allowed')) follow();
 });
 
 apply();

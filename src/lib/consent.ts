@@ -22,13 +22,24 @@ export function readConsent(): Consent {
   }
 }
 
-/** Save an answer and return the one that now holds: a yes we can't store is a no. */
+/**
+ * Save an answer and return the one that now holds: a yes we can't store is a no.
+ * A no we can't store at least removes an earlier yes, so that it doesn't count
+ * again on the next page. If even that fails, readConsent() still says 'allowed'.
+ */
 export function saveConsent(answer: 'allowed' | 'denied'): Consent {
   try {
     localStorage.setItem(CONSENT_KEY, answer);
-    if (localStorage.getItem(CONSENT_KEY) === answer) return answer;
   } catch {
     /* blocked or full */
+  }
+  if (readConsent() === answer) return answer;
+  if (answer === 'denied') {
+    try {
+      localStorage.removeItem(CONSENT_KEY);
+    } catch {
+      /* the caller checks */
+    }
   }
   return 'denied';
 }

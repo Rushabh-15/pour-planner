@@ -25,11 +25,15 @@ const H = LIMITS.hours;
 const N = LIMITS.nonDrinkers;
 ---
 
-<section id="calculator" class="scroll-mt-20">
+<!--
+  data-state / data-result mirror the lifecycle in src/lib/calc-state.ts so agents
+  and tests can read it. "loading" means the script hasn't taken over yet.
+-->
+<section id="calculator" class="scroll-mt-20" data-state="loading" data-result="none">
   <div class="no-print mx-auto max-w-2xl px-4 sm:px-6">
     <!--
       Client-side crash fallback. Server-rendered but hidden; the calculator
-      island reveals it (see src/scripts/calculator.ts → failCalc) only if init
+      island reveals it (see src/scripts/calculator.ts → crash) only if init
       or Calculate throws, so a JS error shows a friendly recovery card instead
       of a broken UI. role="alert" announces it; tabindex lets us move focus to it.
     -->

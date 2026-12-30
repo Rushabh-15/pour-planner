@@ -56,6 +56,7 @@ src/
 │   └── affiliate.config.ts    #    affiliate flag + link templates (OFF by default)
 ├── lib/                       # pure, framework-free, unit-tested logic
 │   ├── calculator.ts          #    the engine: inputs → drinks → purchasable units
+│   ├── calc-state.ts          #    lifecycle: empty / shown / stale / rejected / crashed
 │   ├── url.ts                 #    encode/decode + sanitize shareable state
 │   ├── render.ts              #    HTML for the dynamic result regions (server + client)
 │   ├── plaintext.ts           #    the "Copy list" text

@@ -16,6 +16,7 @@ import { decode, encode, normalizeMix, sanitizeInputs } from './src/lib/url.ts';
 import { defaultInputs, inputsForPreset, mixForIntensity, PRESETS } from './src/config/calculator.config.ts';
 import { cocktailsForPreset, usesCitrus } from './src/config/cocktails.config.ts';
 import { renderBreakdown, kegSummary } from './src/lib/render.ts';
+import { EMPTY, planOf, transition, viewOf } from './src/lib/calc-state.ts';
 
 let pass = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); console.log('  ✓', msg); pass++; };
@@ -123,6 +124,37 @@ ok([mHeavy, mLight].every((m) => m.beer + m.wine + m.spirits === 100), 'reshaped
 // And it flows through preset seeding: Game day defaults to Heavy → spirits-leaning.
 const gd = inputsForPreset('gameday');
 ok(gd.mix.spirits > PRESETS.find((p) => p.id === 'gameday').mix.spirits, 'Game day (Heavy default) seeds a spirits-leaning mix (got ' + gd.mix.spirits + ')');
+
+// 18. Lifecycle: every state × event lands where it should, and keeps the plan.
+const planA = { inputs: defaultInputs(), result: d };
+const planB = { inputs: defaultInputs(), result: big };
+const S = {
+  empty: EMPTY,
+  shown: { status: 'shown', plan: planA },
+  stale: { status: 'stale', plan: planA },
+  rejected: { status: 'rejected', previous: planA },
+  crashed: { status: 'crashed', previous: planA },
+};
+const go = (from, event) => transition(S[from], event);
+for (const from of ['empty', 'shown', 'stale', 'rejected']) {
+  const next = go(from, { type: 'calculated', plan: planB });
+  ok(next.status === 'shown' && planOf(next) === planB, from + ' + calculated → shown, with the new plan');
+  for (const type of ['rejected', 'crashed']) {
+    const after = go(from, { type });
+    ok(after.status === type && planOf(after) === planOf(S[from]), from + ' + ' + type + ' → ' + type + ', plan kept');
+  }
+}
+ok(go('empty', { type: 'edited' }) === EMPTY, 'empty + edited → no change');
+ok(go('shown', { type: 'edited' }).status === 'stale', 'shown + edited → stale');
+ok(go('stale', { type: 'edited' }) === S.stale, 'stale + edited → no change');
+
+// 19. Each state has exactly one look.
+const look = (st) => { const v = viewOf(st); return [v.result, v.button, v.cue && v.cue.kind, v.crashed].join(' '); };
+ok(look(S.empty) === 'none Calculate  false', 'empty view');
+ok(look(S.shown) === 'current Calculate  false', 'shown view');
+ok(look(S.stale) === 'outdated Recalculate stale false', 'stale view');
+ok(look(S.rejected) === 'outdated Recalculate error false', 'rejected view, earlier plan');
+ok(look({ status: 'rejected', previous: null }) === 'none Calculate error false', 'rejected view, no earlier plan');
 
 console.log('\\n' + pass + ' checks passed.');
 `;

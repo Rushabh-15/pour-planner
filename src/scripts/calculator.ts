@@ -14,8 +14,14 @@
  *
  * The URL, and copy / print / share, all derive from the displayed result. No
  * framework, no storage.
+ *
+ * The states themselves (empty, shown, stale, rejected, crashed) and the moves
+ * between them live in src/lib/calc-state.ts. This file only feeds it events and
+ * paints the outcome; see dispatch() and render().
  */
 
+import { EMPTY, planOf, transition, viewOf } from '../lib/calc-state';
+import type { CalcEvent, CalcState, Plan } from '../lib/calc-state';
 import { calculate } from '../lib/calculator';
 import { decode, encode, sanitizeInputs } from '../lib/url';
 import {
@@ -31,27 +37,7 @@ import { toPlainText } from '../lib/plaintext';
 import { money, num } from '../lib/format';
 import { PRESETS, inputsForPreset, mixForIntensity } from '../config/calculator.config';
 import { cocktailsForPreset } from '../config/cocktails.config';
-import type { CalcResult, CalculatorInputs, DrinkMix, Intensity, Mode, PresetId } from '../lib/types';
-
-/**
- * Client-side crash fallback. If the island throws while initialising or while
- * calculating, reveal the friendly inline error panel (server-rendered, hidden
- * by default in Calculator.astro) instead of leaving a broken UI. Idempotent.
- *
- * A static site can't emit a real HTTP 500 for this, so /500 is just a styled
- * destination (see src/pages/500.astro).
- */
-let calcFailed = false;
-function failCalc(err: unknown) {
-  if (calcFailed) return;
-  calcFailed = true;
-  console.error('[calculator] unrecoverable error — showing fallback', err);
-  const box = document.getElementById('calc-error');
-  if (!box) return;
-  box.hidden = false;
-  document.getElementById('calc-error-reload')?.addEventListener('click', () => location.reload());
-  box.focus();
-}
+import type { CalculatorInputs, DrinkMix, Intensity, Mode, PresetId } from '../lib/types';
 
 const form = document.getElementById('calc-form') as HTMLFormElement | null;
 if (form) {
@@ -68,6 +54,8 @@ if (form) {
   const sigSuggestionsEl = $('sig-suggestions') as HTMLElement;
   const mixTotalEl = $('mix-total') as HTMLElement;
 
+  const rootEl = $('calculator') as HTMLElement;
+  const crashEl = $('calc-error') as HTMLElement;
   const calcBtnLabel = $('calc-btn-label') as HTMLElement;
   const calcStatusEl = $('calc-status') as HTMLElement;
   const resultsEmptyEl = $('results-empty') as HTMLElement;
@@ -87,11 +75,9 @@ if (form) {
   const mixSlider = (id: MixId) => $(`mix-${id}`) as HTMLInputElement;
   const mixOut = (id: MixId) => $(`out-${id}`) as HTMLElement;
 
-  // ── explicit-calculate state ────────────────────────────────────────────
-  let lastResult: CalcResult | null = null; // the result currently on screen
-  let current: CalculatorInputs | null = null; // the inputs behind lastResult
-  let hasResult = false; // a real result is displayed
-  let stale = false; // inputs changed since that result was shown
+  // ── lifecycle state (see src/lib/calc-state.ts) ───────────────────────────
+  let state: CalcState = EMPTY;
+  let painted: Plan | null = null; // the plan currently in the results DOM
 
   // ── radios ──────────────────────────────────────────────────────────────
   const getRadio = (name: string): string =>
@@ -166,56 +152,74 @@ if (form) {
     );
   }
 
-  // ── stale cue + the Calculate ↔ Recalculate label ────────────────────────
-  function setCalcStatus(msg: string, kind: '' | 'stale' | 'error') {
-    calcStatusEl.dataset.kind = kind;
-    if (!msg) {
-      calcStatusEl.hidden = true;
-      calcStatusEl.textContent = '';
-      return;
-    }
-    calcStatusEl.hidden = false; // present in the a11y tree first…
-    calcStatusEl.textContent = msg; // …then change the text so it's announced
+  // ── lifecycle → screen ───────────────────────────────────────────────────
+  /** Move the lifecycle on and repaint. The only place `state` changes. */
+  function dispatch(event: CalcEvent) {
+    const next = transition(state, event);
+    if (next === state) return;
+    render(next);
+    state = next;
   }
 
-  /** Mark the shown result out of date after the user edits an input. */
-  function markStale() {
-    if (!hasResult || stale) return;
-    stale = true;
-    calcBtnLabel.textContent = 'Recalculate';
-    setCalcStatus('Inputs changed — recalculate to update your list.', 'stale');
+  /** Paint a lifecycle state. The only place that shows, hides or labels it. */
+  function render(next: CalcState) {
+    const view = viewOf(next);
+    if (view.plan && view.plan !== painted) paint(view.plan);
+
+    // Machine-readable copy of the lifecycle, for agents and tests.
+    rootEl.dataset.state = next.status;
+    rootEl.dataset.result = view.result;
+
+    resultsEl.hidden = view.plan === null;
+    resultsEmptyEl.hidden = view.plan !== null;
+    calcBtnLabel.textContent = view.button;
+    calcStatusEl.dataset.kind = view.cue?.kind ?? '';
+    calcStatusEl.hidden = view.cue === null; // present in the a11y tree first…
+    calcStatusEl.textContent = view.cue?.text ?? ''; // …then change the text so it's announced
+    crashEl.hidden = !view.crashed;
   }
 
-  function clearStale() {
-    stale = false;
-    calcBtnLabel.textContent = 'Calculate';
-    setCalcStatus('', '');
-  }
-
-  // ── paint + reveal results ───────────────────────────────────────────────
-  function paint(result: CalcResult) {
+  function paint(plan: Plan) {
+    const { result } = plan;
+    // Build everything before touching the page, so a throw can't half-paint it.
+    const html = {
+      shopping: renderShoppingList(result),
+      breakdown: renderBreakdown(result),
+      keg: renderKeg(result),
+      print: renderPrintSheet(result, GENERATED_ON),
+    };
     $('out-total').textContent = num(result.breakdown.totalDrinks);
     $('out-cost').textContent = `${money(result.estCostLow)}–${money(result.estCostHigh)}`;
     $('out-formula').textContent = result.formula;
     $('out-summary').textContent = summaryLine(result);
-    shoppingEl.innerHTML = renderShoppingList(result);
-    breakdownEl.innerHTML = renderBreakdown(result);
-    kegEl.innerHTML = renderKeg(result);
-    printSheetEl.innerHTML = renderPrintSheet(result, GENERATED_ON);
+    shoppingEl.innerHTML = html.shopping;
+    breakdownEl.innerHTML = html.breakdown;
+    kegEl.innerHTML = html.keg;
+    printSheetEl.innerHTML = html.print;
+    painted = plan;
   }
 
-  function showEmpty() {
-    resultsEl.hidden = true;
-    resultsEmptyEl.hidden = false;
+  /** The URL always mirrors the plan on screen (shareable, no storage). */
+  function syncUrl(inputs: CalculatorInputs) {
+    history.replaceState(null, '', `${location.pathname}?${encode(inputs)}`);
   }
 
-  function revealResults(focus: boolean) {
-    resultsEmptyEl.hidden = true;
-    resultsEl.hidden = false;
-    // Only pull focus on the FIRST reveal, so repeated recalcs don't yank a
-    // keyboard user out of the form they're still editing. Focus + smooth-scroll
-    // are nice-to-haves — guard them so a missing API never breaks Calculate.
-    if (!focus) return;
+  /**
+   * Client-side crash fallback: show the friendly inline error panel (server-
+   * rendered, hidden by default in Calculator.astro) instead of a broken UI. A
+   * static site can't emit a real HTTP 500, so /500 is just a styled destination.
+   */
+  function crash(err: unknown) {
+    console.error('[calculator] unexpected error — showing fallback', err);
+    if (state.status === 'crashed') return;
+    dispatch({ type: 'crashed' });
+    crashEl.focus();
+  }
+  $('calc-error-reload').addEventListener('click', () => location.reload());
+
+  function focusResults() {
+    // Focus + smooth-scroll are nice-to-haves — guard them so a missing API
+    // never breaks Calculate.
     try {
       resultsEl.focus({ preventScroll: true });
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -238,27 +242,25 @@ if (form) {
       if (inputs.guests <= 0 || inputs.hours <= 0) {
         // Don't reveal a zero result — nudge for the two essentials instead, and
         // send focus to the first field that needs fixing.
-        setCalcStatus('Enter at least 1 guest and a duration to calculate.', 'error');
+        dispatch({ type: 'rejected' });
         (inputs.guests <= 0 ? guestsEl : hoursEl).focus();
         return;
       }
 
-      const result = calculate(inputs);
-      const firstReveal = !hasResult;
-      current = inputs;
-      lastResult = result;
-      hasResult = true;
-      paint(result);
-      clearStale();
-      revealResults(firstReveal);
-      // The URL now mirrors exactly the result on screen (shareable plan).
-      history.replaceState(null, '', `${location.pathname}?${encode(inputs)}`);
+      const firstReveal = planOf(state) === null;
+      dispatch({ type: 'calculated', plan: { inputs, result: calculate(inputs) } });
+      // Only pull focus on the FIRST reveal, so repeated recalcs don't yank a
+      // keyboard user out of the form they're still editing.
+      if (firstReveal) focusResults();
+      syncUrl(inputs);
     } catch (err) {
-      failCalc(err);
+      crash(err);
     }
   }
 
   // ── live UI side-effects (NEVER calculate) ───────────────────────────────
+  const markEdited = () => dispatch({ type: 'edited' });
+
   // Numbers: mark stale on input; re-clamp the display on blur.
   function resyncNumbers() {
     const s = readForm();
@@ -267,7 +269,7 @@ if (form) {
     nonDrinkersEl.value = String(s.nonDrinkers);
   }
   for (const el of [guestsEl, hoursEl, nonDrinkersEl]) {
-    el.addEventListener('input', markStale);
+    el.addEventListener('input', markEdited);
     el.addEventListener('change', resyncNumbers);
   }
 
@@ -284,7 +286,7 @@ if (form) {
       applySigVisibility();
     }
     refreshSuggestions();
-    markStale();
+    markEdited();
   });
 
   // Intensity: reshape the event's mix from its Moderate baseline (keeps the
@@ -293,7 +295,7 @@ if (form) {
     el.addEventListener('change', () => {
       const p = PRESETS.find((x) => x.id === presetEl.value);
       if (p) setMixUI(mixForIntensity(p.mix, getRadio('intensity') as Intensity));
-      markStale();
+      markEdited();
     });
   }
 
@@ -317,7 +319,7 @@ if (form) {
     setMixUI(mix);
     presetEl.value = 'custom';
     setPresetBlurb();
-    markStale();
+    markEdited();
   }
   for (const id of MIX_IDS) {
     mixSlider(id).addEventListener('input', () => onMixInput(id));
@@ -327,11 +329,11 @@ if (form) {
   sigToggle.addEventListener('change', () => {
     applySigVisibility();
     refreshSuggestions();
-    markStale();
+    markEdited();
   });
   sigNameEl.addEventListener('input', () => {
     refreshSuggestions();
-    markStale();
+    markEdited();
   });
   // Quick-pick a suggested cocktail (event-delegated — chips are re-rendered).
   sigSuggestionsEl.addEventListener('click', (e) => {
@@ -339,7 +341,7 @@ if (form) {
     if (!chip) return;
     sigNameEl.value = chip.dataset.cocktail ?? '';
     refreshSuggestions();
-    markStale();
+    markEdited();
   });
 
   // Calculate — the button is type="submit", so this also handles Enter in a field.
@@ -380,16 +382,18 @@ if (form) {
   }
 
   $('copy-btn').addEventListener('click', async () => {
-    if (!lastResult) return;
-    const ok = await copyText(toPlainText(lastResult));
+    const plan = planOf(state);
+    if (!plan) return;
+    const ok = await copyText(toPlainText(plan.result));
     status(ok ? 'Shopping list copied!' : 'Press Ctrl/⌘+C to copy.');
   });
   $('print-btn').addEventListener('click', () => {
-    if (lastResult) window.print();
+    if (planOf(state)) window.print();
   });
   $('share-btn').addEventListener('click', async () => {
-    if (!current) return;
-    const url = `${location.origin}${location.pathname}?${encode(current)}`;
+    const plan = planOf(state);
+    if (!plan) return;
+    const url = `${location.origin}${location.pathname}?${encode(plan.inputs)}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: 'How Much Booze', text: 'My party shopping list', url });
@@ -420,15 +424,10 @@ if (form) {
       const result = calculate(restored);
       if (result.empty) {
         // A degenerate shared link (e.g. 0 guests) — show the empty state.
-        showEmpty();
+        render(EMPTY);
       } else {
-        current = restored;
-        lastResult = result;
-        hasResult = true;
-        paint(result);
-        revealResults(false); // don't steal focus on load
-        // Normalise the URL to the sanitized inputs.
-        history.replaceState(null, '', `${location.pathname}?${encode(restored)}`);
+        dispatch({ type: 'calculated', plan: { inputs: restored, result } });
+        syncUrl(restored); // normalise the URL to the sanitized inputs
       }
     } else {
       const seeded = sanitizeInputs(inputsForPreset(pageDefault));
@@ -436,9 +435,9 @@ if (form) {
       setPresetBlurb();
       applySigVisibility();
       refreshSuggestions();
-      showEmpty();
+      render(EMPTY);
     }
   } catch (err) {
-    failCalc(err);
+    crash(err);
   }
 }

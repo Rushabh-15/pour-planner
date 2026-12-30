@@ -1,0 +1,97 @@
+/**
+ * The calculator's lifecycle: every state it can be in, and every way it can
+ * move between them. Pure — no DOM — so it can be read and tested on its own.
+ *
+ *   empty ──calculated──▶ shown ──edited──▶ stale ──calculated──▶ shown
+ *   any ──rejected──▶ rejected        (keeps the earlier plan, if there was one)
+ *   any ──crashed───▶ crashed         (keeps the earlier plan, if there was one)
+ *
+ * The island (src/scripts/calculator.ts) sends events through transition() and
+ * paints whatever viewOf() says. Nothing else decides what is on screen.
+ */
+
+import type { CalcResult, CalculatorInputs } from './types';
+
+/** A result together with the exact inputs that produced it. */
+export interface Plan {
+  inputs: CalculatorInputs;
+  result: CalcResult;
+}
+
+export type CalcState =
+  /** Nothing calculated yet. */
+  | { status: 'empty' }
+  /** The plan on screen matches the form. */
+  | { status: 'shown'; plan: Plan }
+  /** The form was edited after this plan was calculated. */
+  | { status: 'stale'; plan: Plan }
+  /** Calculate was pressed with unusable input. */
+  | { status: 'rejected'; previous: Plan | null }
+  /** Something threw; the crash panel is up. */
+  | { status: 'crashed'; previous: Plan | null };
+
+export type CalcEvent =
+  | { type: 'edited' }
+  | { type: 'calculated'; plan: Plan }
+  | { type: 'rejected' }
+  | { type: 'crashed' };
+
+export const EMPTY: CalcState = { status: 'empty' };
+
+/** The plan on screen, whatever state it is in (null when there is none). */
+export function planOf(state: CalcState): Plan | null {
+  switch (state.status) {
+    case 'empty':
+      return null;
+    case 'shown':
+    case 'stale':
+      return state.plan;
+    case 'rejected':
+    case 'crashed':
+      return state.previous;
+  }
+}
+
+/** Next state. Returns the same object when the event changes nothing. */
+export function transition(state: CalcState, event: CalcEvent): CalcState {
+  switch (event.type) {
+    case 'edited':
+      return state.status === 'shown' ? { status: 'stale', plan: state.plan } : state;
+    case 'calculated':
+      return state.status === 'crashed'
+        ? { status: 'crashed', previous: event.plan }
+        : { status: 'shown', plan: event.plan };
+    case 'rejected':
+      return state.status === 'crashed' ? state : { status: 'rejected', previous: planOf(state) };
+    case 'crashed':
+      return state.status === 'crashed' ? state : { status: 'crashed', previous: planOf(state) };
+  }
+}
+
+/** Everything on screen that depends on the lifecycle. */
+export interface CalcView {
+  plan: Plan | null;
+  /** Whether the plan on screen can be trusted to match the form. */
+  result: 'none' | 'current' | 'outdated';
+  button: 'Calculate' | 'Recalculate';
+  cue: { kind: 'stale' | 'error'; text: string } | null;
+  crashed: boolean;
+}
+
+const STALE_TEXT = 'Inputs changed — recalculate to update your list.';
+const REJECTED_TEXT = 'Enter at least 1 guest and a duration to calculate.';
+
+export function viewOf(state: CalcState): CalcView {
+  const plan = planOf(state);
+  const outdated = plan !== null && state.status !== 'shown';
+  const view: CalcView = {
+    plan,
+    result: plan === null ? 'none' : outdated ? 'outdated' : 'current',
+    button: outdated ? 'Recalculate' : 'Calculate',
+    cue: null,
+    crashed: state.status === 'crashed',
+  };
+  if (state.status === 'stale') view.cue = { kind: 'stale', text: STALE_TEXT };
+  if (state.status === 'rejected') view.cue = { kind: 'error', text: REJECTED_TEXT };
+  return view;
+}

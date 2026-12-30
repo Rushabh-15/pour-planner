@@ -171,4 +171,46 @@ function mount(url) {
      'wedding page keeps its H1 + FAQPage JSON-LD');
 }
 
+// ═══════════════ D. Calculate lifecycle: every state the user can reach ═══════════════
+{
+  const window = mount('https://howmuchbooze.com/');
+  const document = window.document;
+  const $ = (id) => document.getElementById(id);
+  const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true }));
+  const set = (id, v) => { $(id).value = v; fire($(id), 'input'); };
+
+  console.log('Lifecycle:');
+  set('guests', '0');
+  fire($('calc-form'), 'submit');
+  ok($('calc-status').dataset.kind === 'error' && $('results').hidden && !$('results-empty').hidden,
+     'rejected with no earlier result: error shown, empty placeholder stays');
+  ok($('calc-btn-label').textContent === 'Calculate', 'rejected with no earlier result: button still says Calculate');
+  ok(document.activeElement === $('guests'), 'rejected: focus moves to the field to fix');
+
+  set('guests', '50');
+  fire($('calc-form'), 'submit');
+  ok(document.activeElement === $('results'), 'first result takes focus');
+  const total = $('out-total').textContent;
+  const url = window.location.search;
+
+  $('guests').focus();
+  set('guests', '60');
+  fire($('calc-form'), 'submit');
+  ok(document.activeElement === $('guests'), 'later results leave focus in the form');
+
+  set('guests', '50');
+  fire($('calc-form'), 'submit');
+  set('guests', '0');
+  fire($('calc-form'), 'submit');
+  ok(!$('results').hidden && $('out-total').textContent === total, 'rejected with an earlier result: that result stays');
+  ok($('calc-btn-label').textContent === 'Recalculate', 'rejected with an earlier result: button says Recalculate');
+  ok(window.location.search === url, 'rejected: URL still describes the result on screen');
+  ok($('calc-error').hidden, 'the crash panel stays hidden throughout');
+  const root = $('calculator').dataset;
+  ok(root.state === 'rejected' && root.result === 'outdated', 'data-state / data-result expose the lifecycle');
+  ok(/id="calculator"[^>]*data-state="loading"/.test(html), 'server HTML says "loading" until the script takes over');
+
+  await window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

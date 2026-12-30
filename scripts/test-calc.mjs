@@ -253,6 +253,14 @@ for (const [q, missing, needed, clamped] of [
 }
 ok(readLink('?e=bbq').kind === 'plan' && readLink('?utm_source=x').kind === 'fresh' && readLink('').kind === 'fresh', 'a link without g still uses the default, and one without a plan is a fresh visit');
 
+// 26. Nobody drinks alcohol: the formula line agrees with the total and the list.
+const dry = calculate({ ...defaultInputs(), guests: 8, nonDrinkers: 8 });
+const listed = dry.shopping.map((i) => i.label.toLowerCase());
+ok(/^Nobody is drinking alcohol, so there are no alcoholic drinks to calculate\./.test(dry.formula) && !/Add guests|duration/.test(dry.formula), 'all non-drinkers: "' + dry.formula + '"');
+ok(dry.breakdown.totalDrinks === 0 && !listed.some((l) => /beer|wine|spirits|mixers|citrus/.test(l)), 'and the total is 0, with no alcohol on the list');
+ok(listed.length === 4 && listed.every((l) => dry.formula.includes(l)), 'and it names exactly what is on the list (' + listed.join(', ') + ')');
+ok(/drinks \\(/.test(calculate({ ...defaultInputs(), guests: 8, nonDrinkers: 7 }).formula) && /^Add guests/.test(calculate({ ...defaultInputs(), guests: 0 }).formula), 'one drinker, or no guests at all: as before');
+
 console.log('\\n' + pass + ' checks passed.');
 `;
 

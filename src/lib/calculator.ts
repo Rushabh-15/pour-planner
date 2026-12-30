@@ -349,7 +349,7 @@ export function calculate(inputs: CalculatorInputs): CalcResult {
 
   const kegComparison = buildKegComparison(beers, shopping);
 
-  const formula = buildFormula(drinkers, hours, intensity, perDrinker, breakdown.totalDrinks);
+  const formula = buildFormula(guests, drinkers, hours, intensity, perDrinker, breakdown.totalDrinks);
 
   return {
     inputs,
@@ -427,14 +427,21 @@ function buildKegComparison(beers: number, shopping: ShoppingItem[]): KegCompari
 
 /** Plain-language version of the core math, shown beneath the total for trust. */
 function buildFormula(
+  guests: number,
   drinkers: number,
   hours: number,
   intensity: Intensity,
   perDrinker: number,
   totalDrinks: number,
 ): string {
-  if (drinkers <= 0 || hours <= 0) {
+  if (guests <= 0 || hours <= 0) {
     return 'Add guests and a duration to see the math.';
+  }
+  if (drinkers <= 0) {
+    return (
+      'Nobody is drinking alcohol, so there are no alcoholic drinks to calculate. ' +
+      'The list covers ice, cups, soft drinks and water.'
+    );
   }
   const first = DRINKS.firstHour[intensity];
   const later = DRINKS.laterHour[intensity];

@@ -229,6 +229,30 @@ ok(['started', 'rejected', 'crashed'].every((type) => transition(FAILED, { type 
   && transition(FAILED, { type: 'edited', valid: true }) === FAILED && transition(FAILED, { type: 'calculated', plan: planA }) === FAILED, 'failed is final: only a reload gets out');
 ok([LOADING, FAILED].every((st) => planOf(st) === null && viewOf(st).result === 'none' && viewOf(st).plan === null), 'neither has a plan');
 
+// 24. A rejected Calculate remembers exactly what is missing, and the message names it.
+const reject = (missing, from = EMPTY) => transition(from, { type: 'rejected', missing });
+const cueText = (st) => viewOf(st).cue.text;
+ok(viewOf(reject('guests')).missing === 'guests' && /guest/.test(cueText(reject('guests'))) && !/duration/.test(cueText(reject('guests'))), 'guests missing: "' + cueText(reject('guests')) + '"');
+ok(viewOf(reject('hours')).missing === 'hours' && /duration/.test(cueText(reject('hours'))) && !/guest/.test(cueText(reject('hours'))), 'hours missing: "' + cueText(reject('hours')) + '"');
+ok(cueText(reject('guests hours')) === 'Enter at least 1 guest and a duration to calculate.', 'both missing: the same message as before');
+ok(/out of date/.test(cueText(reject('hours', S.shown))), 'with an earlier plan it still says the list is out of date');
+const half = transition(reject('guests hours', S.shown), { type: 'edited', valid: false, missing: 'hours' });
+ok(half.status === 'rejected' && half.missing === 'hours' && planOf(half) === planA, 'filling in one of two leaves the other');
+const crashedMissing = reject('hours', transition(S.shown, { type: 'crashed' }));
+ok(crashedMissing.status === 'crashed' && viewOf(crashedMissing).missing === 'hours', 'the same after a crash');
+ok(viewOf(transition(crashedMissing, { type: 'edited', valid: true })).missing === null && viewOf(transition(S.shown, { type: 'crashed' })).cue === null, 'and it clears');
+ok([EMPTY, LOADING, FAILED, S.shown, S.stale].every((st) => viewOf(st).missing === null), 'nothing is missing in any other state');
+
+// 25. Links that can't be calculated all open the same way, and the notes say what they need.
+for (const [q, missing, needed, clamped] of [
+  ['g=abc&h=4', 'guests', 'g', ''], ['g=0&h=4', 'guests', 'g', ''], ['g=-5&h=4', 'guests', 'g', 'g'],
+  ['g=80&h=0', 'hours', 'h', ''], ['g=80&h=-1', 'hours', 'h', 'h'], ['g=0&h=0', 'guests hours', 'g,h', ''],
+]) {
+  const entry = readLink('?m=c&e=bbq&i=m&b=70&w=15&s=15&n=0&c=0&' + q);
+  ok(entry.kind === 'incomplete' && entry.missing === missing && entry.notes.needed.join() === needed && entry.notes.clamped.join() === clamped, q + ' → incomplete, needs ' + missing);
+}
+ok(readLink('?e=bbq').kind === 'plan' && readLink('?utm_source=x').kind === 'fresh' && readLink('').kind === 'fresh', 'a link without g still uses the default, and one without a plan is a fresh visit');
+
 console.log('\\n' + pass + ' checks passed.');
 `;
 

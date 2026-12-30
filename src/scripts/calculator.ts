@@ -198,6 +198,19 @@ if (form) {
     calcStatusEl.hidden = view.cue === null; // present in the a11y tree first…
     calcStatusEl.textContent = view.cue?.text ?? ''; // …then change the text so it's announced
     crashEl.hidden = !view.crashed;
+
+    if (view.missing) rootEl.dataset.missing = view.missing;
+    else delete rootEl.dataset.missing;
+    for (const el of [guestsEl, hoursEl]) {
+      const invalid = view.missing?.includes(el.id) ?? false;
+      if (invalid) {
+        el.setAttribute('aria-invalid', 'true');
+        el.setAttribute('aria-describedby', calcStatusEl.id); // the message says what to enter
+      } else {
+        el.removeAttribute('aria-invalid');
+        el.removeAttribute('aria-describedby');
+      }
+    }
   }
 
   function paint(plan: Plan) {
@@ -262,10 +275,10 @@ if (form) {
       const missing = missingEssential(inputs);
       if (missing) {
         resyncNumbers();
-        // Don't reveal a zero result — nudge for the two essentials instead, and
-        // send focus to the first field that needs fixing.
-        dispatch({ type: 'rejected' });
-        (missing === 'guests' ? guestsEl : hoursEl).focus();
+        // Don't reveal a zero result — ask for what is missing instead, and send
+        // focus to the first field that needs fixing.
+        dispatch({ type: 'rejected', missing });
+        (missing === 'hours' ? hoursEl : guestsEl).focus();
         return;
       }
 
@@ -291,8 +304,10 @@ if (form) {
   }
 
   // ── live UI side-effects (NEVER calculate) ───────────────────────────────
-  const markEdited = () =>
-    dispatch({ type: 'edited', valid: missingEssential(readForm()) === null });
+  const markEdited = () => {
+    const missing = missingEssential(readForm());
+    dispatch(missing ? { type: 'edited', valid: false, missing } : { type: 'edited', valid: true });
+  };
 
   // Numbers: mark stale on input; re-clamp the display on blur.
   function resyncNumbers() {
@@ -483,12 +498,11 @@ if (form) {
 
   // From here on the calculator works, so trouble with this plan is a crash.
   try {
-    // A degenerate link (e.g. 0 guests) fills the form but has no result to show.
-    if (entry.kind === 'plan' && !missingEssential(inputs)) {
+    if (entry.kind === 'plan') {
       dispatch({ type: 'calculated', plan: { inputs, result: calculate(inputs) } });
       syncUrl(inputs); // normalise the URL to the sanitized inputs
     }
-    if (entry.kind === 'needs-guests') dispatch({ type: 'rejected' });
+    if (entry.kind === 'incomplete') dispatch({ type: 'rejected', missing: entry.missing });
 
     replayEarlyEdits();
     if (form.dataset.queued !== undefined) runCalculate();

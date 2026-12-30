@@ -348,7 +348,7 @@ function tools(window) {
   console.log('Page entry:');
   const window = mount(`${SITE_URL}/?m=c&g=0&h=4&e=bbq&i=m&b=70&w=15&s=15&n=0&c=0`);
   const { $, root } = tools(window);
-  ok(root.state === 'empty' && $('preset').value === 'bbq', 'a 0-guest link fills the form but shows no result');
+  ok(root.state === 'rejected' && $('results').hidden && $('preset').value === 'bbq', 'a 0-guest link fills the form, shows no result and asks for guests');
   await window.happyDOM?.close?.();
 }
 for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=abc']) {
@@ -364,6 +364,54 @@ for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=
   ok(root.state === 'empty' && $('preset').value === 'wedding' && $('hours').value === '5',
      'a tracking link to the wedding page keeps the Wedding preset');
   await window.happyDOM?.close?.();
+}
+
+// ═══════════════ I2. What is missing: the message, the fields and data-missing agree ═══════════════
+{
+  console.log('Missing input:');
+  /** Message, data-missing and the marked fields, checked against each other. */
+  const report = (t) => {
+    const marked = ['guests', 'hours'].filter((id) => t.$(id).getAttribute('aria-invalid') === 'true');
+    const described = ['guests', 'hours'].filter((id) => t.$(id).getAttribute('aria-describedby') === 'calc-status');
+    assert.deepEqual(described, marked);
+    assert.equal(marked.join(' '), t.root.missing ?? '');
+    return `${t.root.state}|${t.root.missing ?? ''}|${t.$('calc-status').hidden ? '' : t.$('calc-status').textContent}`;
+  };
+  const GUESTS = 'Enter at least 1 guest to calculate.';
+  const HOURS = 'Enter a duration of more than 0 hours to calculate.';
+  const BOTH = 'Enter at least 1 guest and a duration to calculate.';
+
+  const window = mount(`${SITE_URL}/`);
+  const t = tools(window);
+  ok(report(t) === 'empty||', 'a fresh visit marks nothing');
+  t.set('hours', '');
+  t.calc();
+  ok(report(t) === `rejected|hours|${HOURS}` && window.document.activeElement === t.$('hours'), 'only hours blank → only hours is asked for');
+  t.set('hours', '4');
+  ok(report(t) === 'empty||', 'filled in → cleared everywhere');
+  t.set('guests', '0');
+  t.set('hours', '0');
+  t.calc();
+  ok(report(t) === `rejected|guests hours|${BOTH}` && window.document.activeElement === t.$('guests'), 'both missing → both, starting at the first');
+  t.set('guests', '50');
+  ok(report(t) === `rejected|hours|${HOURS}`, 'one filled in → the message moves on to the other');
+  t.set('hours', '4');
+  t.calc();
+  ok(report(t) === 'shown||', 'a result marks nothing');
+  t.set('guests', '');
+  ok(report(t).startsWith('stale||'), 'blanking a field is not an error until Calculate');
+  await window.happyDOM?.close?.();
+
+  for (const [q, missing, text] of [['g=abc&h=4', 'guests', GUESTS], ['g=0&h=4', 'guests', GUESTS], ['g=-5&h=4', 'guests', GUESTS], ['g=80&h=0', 'hours', HOURS]]) {
+    const window = mount(`${SITE_URL}/?m=c&e=bbq&i=m&b=70&w=15&s=15&n=7&c=0&${q}`);
+    const t = tools(window);
+    const needed = JSON.parse(t.root.linkNotes).needed.join();
+    ok(report(t) === `rejected|${missing}|${text}` && needed === missing[0] && t.$('results').hidden && t.$('nonDrinkers').value === '7', `link with ${q} → asks for ${missing}, keeps the rest`);
+    await window.happyDOM?.close?.();
+  }
+  const plain = mount(`${SITE_URL}/?utm_source=x`);
+  ok(report(tools(plain)) === 'empty||', 'a link with no plan opens the normal form with no error');
+  await plain.happyDOM?.close?.();
 }
 
 // ═══════════════ J. A link with an unreadable guest count asks for it ═══════════════

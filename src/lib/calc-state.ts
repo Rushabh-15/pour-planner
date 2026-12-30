@@ -7,6 +7,7 @@
  *   empty ──calculated──▶ shown ──edited──▶ stale ──calculated──▶ shown
  *   any ──rejected──▶ rejected        (keeps the earlier plan, if there was one)
  *   rejected ──edited, now valid──▶ stale, or empty without an earlier plan
+ *            ──edited, still not──▶ rejected, with what is missing now
  *   any ──crashed───▶ crashed         (same; only the next calculated clears it)
  *
  * The island (src/scripts/calculator.ts) sends events through transition() and
@@ -24,6 +25,9 @@ export interface Plan {
   result: CalcResult;
 }
 
+/** The essentials a plan can't be calculated without. Also the value of data-missing. */
+export type Missing = 'guests' | 'hours' | 'guests hours';
+
 export type CalcState =
   /** The page is up but the island isn't yet. Calculate is remembered, not run. */
   | { status: 'loading' }
@@ -36,26 +40,28 @@ export type CalcState =
   /** The form was edited after this plan was calculated. */
   | { status: 'stale'; plan: Plan }
   /** Calculate was pressed with unusable input. */
-  | { status: 'rejected'; previous: Plan | null }
-  /** Something threw; the crash panel is up. `rejected`: unusable input since then. */
-  | { status: 'crashed'; previous: Plan | null; rejected: boolean };
+  | { status: 'rejected'; previous: Plan | null; missing: Missing }
+  /** Something threw; the crash panel is up. `missing`: Calculate was also rejected since. */
+  | { status: 'crashed'; previous: Plan | null; missing: Missing | null };
 
 export type CalcEvent =
   /** The island is ready for the user. */
   | { type: 'started' }
   | { type: 'failed' }
   /** `valid`: the form could be calculated as it now stands. */
-  | { type: 'edited'; valid: boolean }
+  | { type: 'edited'; valid: true }
+  | { type: 'edited'; valid: false; missing: Missing }
   | { type: 'calculated'; plan: Plan }
-  | { type: 'rejected' }
+  | { type: 'rejected'; missing: Missing }
   | { type: 'crashed' };
 
-/** The essential a set of inputs is missing, or null when it can be calculated. */
-export function missingEssential(inputs: CalculatorInputs): 'guests' | 'hours' | null {
-  // `!(n > 0)` rather than `n <= 0`: a blank field reads as NaN, which must fail too.
-  if (!(inputs.guests > 0)) return 'guests';
-  if (!(inputs.hours > 0)) return 'hours';
-  return null;
+/** What a set of inputs is missing, or null when it can be calculated. */
+export function missingEssential(inputs: CalculatorInputs): Missing | null {
+  // `n > 0` rather than `n <= 0`: a blank field reads as NaN, which must fail too.
+  const guests = inputs.guests > 0;
+  const hours = inputs.hours > 0;
+  if (guests && hours) return null;
+  return guests ? 'hours' : hours ? 'guests' : 'guests hours';
 }
 
 export const LOADING: CalcState = { status: 'loading' };
@@ -88,23 +94,26 @@ export function transition(state: CalcState, event: CalcEvent): CalcState {
       return state.status === 'loading' ? FAILED : state;
     case 'edited':
       if (state.status === 'shown') return { status: 'stale', plan: state.plan };
-      if (state.status === 'rejected' && event.valid) {
+      if (state.status === 'rejected') {
+        if (!event.valid) {
+          return event.missing === state.missing ? state : { ...state, missing: event.missing };
+        }
         return state.previous ? { status: 'stale', plan: state.previous } : EMPTY;
       }
-      if (state.status === 'crashed' && state.rejected && event.valid) {
-        return { ...state, rejected: false };
+      if (state.status === 'crashed' && state.missing !== null) {
+        return { ...state, missing: event.valid ? null : event.missing };
       }
       return state;
     case 'calculated':
       return { status: 'shown', plan: event.plan };
     case 'rejected':
       return state.status === 'crashed'
-        ? { ...state, rejected: true }
-        : { status: 'rejected', previous: planOf(state) };
+        ? { ...state, missing: event.missing }
+        : { status: 'rejected', previous: planOf(state), missing: event.missing };
     case 'crashed':
       return state.status === 'crashed'
         ? state
-        : { status: 'crashed', previous: planOf(state), rejected: false };
+        : { status: 'crashed', previous: planOf(state), missing: null };
   }
 }
 
@@ -115,6 +124,8 @@ export interface CalcView {
   result: 'none' | 'current' | 'outdated';
   button: 'Calculate' | 'Recalculate';
   cue: { kind: 'stale' | 'error'; text: string } | null;
+  /** The fields to mark invalid. */
+  missing: Missing | null;
   crashed: boolean;
 }
 
@@ -124,7 +135,11 @@ export const LOADING_TEXT = {
   queued: 'Still loading. Your list will appear as soon as the calculator is ready.',
 };
 const STALE_TEXT = 'Inputs changed — recalculate to update your list.';
-const REJECTED_TEXT = 'Enter at least 1 guest and a duration to calculate.';
+const REJECTED_TEXT: Record<Missing, string> = {
+  guests: 'Enter at least 1 guest to calculate.',
+  hours: 'Enter a duration of more than 0 hours to calculate.',
+  'guests hours': 'Enter at least 1 guest and a duration to calculate.',
+};
 const OUTDATED_TEXT = 'The list below is out of date.';
 
 export function viewOf(state: CalcState): CalcView {
@@ -135,11 +150,13 @@ export function viewOf(state: CalcState): CalcView {
     result: plan === null ? 'none' : outdated ? 'outdated' : 'current',
     button: outdated ? 'Recalculate' : 'Calculate',
     cue: null,
+    missing: state.status === 'rejected' || state.status === 'crashed' ? state.missing : null,
     crashed: state.status === 'crashed',
   };
   if (state.status === 'stale') view.cue = { kind: 'stale', text: STALE_TEXT };
-  if (state.status === 'rejected' || (state.status === 'crashed' && state.rejected)) {
-    view.cue = { kind: 'error', text: outdated ? `${REJECTED_TEXT} ${OUTDATED_TEXT}` : REJECTED_TEXT };
+  if (view.missing !== null) {
+    const text = REJECTED_TEXT[view.missing];
+    view.cue = { kind: 'error', text: outdated ? `${text} ${OUTDATED_TEXT}` : text };
   }
   return view;
 }

@@ -31,6 +31,8 @@ const N = LIMITS.nonDrinkers;
   data-state / data-result mirror the lifecycle in src/lib/calc-state.ts so agents
   and tests can read it. "loading" means the script hasn't taken over yet, "failed"
   that it never will. data-shared is present when the address holds a plan.
+  data-missing names the fields a rejected Calculate (or link) needs filled in:
+  "guests", "hours" or "guests hours". Absent when nothing is missing.
   data-link-notes (JSON, see LinkNotes in src/lib/url.ts) appears when a link had
   parameters that were ignored, defaulted, clamped or still needed.
 -->
@@ -161,7 +163,7 @@ const N = LIMITS.nonDrinkers;
           <input
             id="guests" name="guests" type="number" inputmode="numeric" autocomplete="off"
             min={G.min} max={G.max} step="1" value={inputs.guests}
-            class="mt-1.5 h-12 w-full rounded-md border border-hairline bg-canvas px-3 text-ink tabular-nums focus:border-hairline-strong"
+            class="mt-1.5 h-12 w-full rounded-md border border-hairline bg-canvas px-3 text-ink tabular-nums focus:border-hairline-strong aria-invalid:border-error"
           />
         </div>
         <div>
@@ -169,7 +171,7 @@ const N = LIMITS.nonDrinkers;
           <input
             id="hours" name="hours" type="number" inputmode="decimal" autocomplete="off"
             min={H.min} max={H.max} step={H.step} value={inputs.hours}
-            class="mt-1.5 h-12 w-full rounded-md border border-hairline bg-canvas px-3 text-ink tabular-nums focus:border-hairline-strong"
+            class="mt-1.5 h-12 w-full rounded-md border border-hairline bg-canvas px-3 text-ink tabular-nums focus:border-hairline-strong aria-invalid:border-error"
           />
         </div>
       </div>

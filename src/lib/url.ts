@@ -5,6 +5,8 @@
  */
 
 import { DEFAULT_MIX, LIMITS, SIGNATURE, defaultInputs } from '../config/calculator.config';
+import { missingEssential } from './calc-state';
+import type { Missing } from './calc-state';
 import type { CalculatorInputs, DrinkMix, Intensity, Mode, PresetId } from './types';
 
 const MODE_TO_CODE: Record<Mode, string> = { quick: 'q', custom: 'c', build: 'b' };
@@ -122,7 +124,7 @@ export interface LinkNotes {
   defaulted: PlanParam[];
   /** Readable but adjusted to fit the allowed range. */
   clamped: PlanParam[];
-  /** Unreadable with no safe default: the user has to fill it in. */
+  /** Guests or hours that no plan can be made from (unreadable, 0 or less): the user has to fill it in. */
   needed: PlanParam[];
 }
 
@@ -130,10 +132,10 @@ export interface LinkNotes {
 export type PageEntry =
   /** Nothing to restore: show this page's own default form. */
   | { kind: 'fresh'; notes: LinkNotes }
-  /** A shared plan: restore its inputs and show its result. */
+  /** A shared plan that can be calculated: restore its inputs and show its result. */
   | { kind: 'plan'; inputs: CalculatorInputs; notes: LinkNotes }
-  /** A shared plan whose guest count is unreadable (`inputs.guests` is NaN): ask for it. */
-  | { kind: 'needs-guests'; inputs: CalculatorInputs; notes: LinkNotes };
+  /** A shared plan that can't be, yet: restore the rest and ask for what is missing. */
+  | { kind: 'incomplete'; inputs: CalculatorInputs; missing: Missing; notes: LinkNotes };
 
 /** Decide what a query string opens. The one place that reads a link. */
 export function readLink(search: string): PageEntry {
@@ -150,6 +152,9 @@ export function readLink(search: string): PageEntry {
   const inputs = decode(search);
   const written = new URLSearchParams(encode(inputs)); // what was actually used
   const quick = p.get('m') === MODE_TO_CODE.quick;
+  const missing = missingEssential(inputs);
+  if (missing?.includes('guests')) notes.needed.push('g');
+  if (missing?.includes('hours')) notes.needed.push('h');
   for (const key of PLAN_PARAMS) {
     if (quick && QUICK_IGNORES.has(key)) {
       if (p.has(key)) notes.ignored.push(key);
@@ -158,8 +163,8 @@ export function readLink(search: string): PageEntry {
     if (key === 'm' && CODE_TO_MODE.has(p.get('m') ?? '')) continue; // legacy codes are fine
     const given = p.get(key);
     const used = written.get(key);
-    if (key === 'g' && Number.isNaN(inputs.guests)) notes.needed.push(key);
-    else if (key === 'sn') {
+    if (key === 'g' && Number.isNaN(inputs.guests)) continue; // needed, and nothing else to say
+    if (key === 'sn') {
       if (!inputs.signatureCocktail) continue; // the name isn't used
       if (given === null) notes.defaulted.push(key);
       else if (given !== used) notes.clamped.push(key);
@@ -169,7 +174,7 @@ export function readLink(search: string): PageEntry {
       else if (Number(given) !== Number(used)) notes.clamped.push(key);
     } else if (given !== used) notes.defaulted.push(key);
   }
-  return { kind: Number.isNaN(inputs.guests) ? 'needs-guests' : 'plan', inputs, notes };
+  return missing ? { kind: 'incomplete', inputs, missing, notes } : { kind: 'plan', inputs, notes };
 }
 
 /** Restore inputs from a query string (with or without leading '?'). */
@@ -189,7 +194,7 @@ export function decode(search: string): CalculatorInputs {
 
   const raw: CalculatorInputs = {
     mode: 'custom',
-    // Unreadable stays NaN: the one value nobody can guess. See 'needs-guests'.
+    // Unreadable stays NaN: the one value nobody can guess. See 'incomplete'.
     guests: p.has('g') ? readWhole(p.get('g')!) : base.guests,
     hours: float(p.get('h'), base.hours),
     preset: presetRaw && VALID_PRESETS.includes(presetRaw) ? presetRaw : base.preset,

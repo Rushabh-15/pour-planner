@@ -61,6 +61,7 @@ if (form) {
 
   const rootEl = $('calculator') as HTMLElement;
   const crashEl = $('calc-error') as HTMLElement;
+  const crashAgainEl = $('calc-error-again') as HTMLElement;
   const calcBtnLabel = $('calc-btn-label') as HTMLElement;
   const calcStatusEl = $('calc-status') as HTMLElement;
   const resultsEmptyEl = $('results-empty') as HTMLElement;
@@ -252,11 +253,16 @@ if (form) {
    * rendered, hidden by default in Calculator.astro) instead of a broken UI. A
    * static site can't emit a real HTTP 500, so /500 is just a styled destination.
    */
+  let crashes = 0; // since Calculate last worked
   function crash(err: unknown) {
     console.error('[calculator] unexpected error — showing fallback', err);
-    if (state.status === 'crashed') return;
+    crashes++;
     dispatch({ type: 'crashed' });
+    // The panel may already be up. Change it, so every failed press is seen and announced.
+    $('calc-error-attempt').textContent = String(crashes);
+    crashAgainEl.hidden = crashes === 1;
     crashEl.focus();
+    crashEl.scrollIntoView?.({ block: 'center' });
   }
 
   function focusResults() {
@@ -301,6 +307,7 @@ if (form) {
         : `Non-drinkers can’t outnumber guests, so we counted ${num(inputs.nonDrinkers)} instead of ${num(entered)}.`;
       setAction(IDLE); // it was about the previous plan
       syncUrl(inputs);
+      crashes = 0;
     } catch (err) {
       crash(err);
     }

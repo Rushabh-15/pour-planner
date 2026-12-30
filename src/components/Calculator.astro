@@ -67,6 +67,10 @@ const N = LIMITS.nonDrinkers;
           <span class="when-shared">The plan is still in the link, so reloading opens it.</span>
         </p>
       </div>
+      <!-- For a press of Calculate that fails while this card is already up. -->
+      <p id="calc-error-again" hidden class="mt-2 text-sm font-medium text-ink">
+        Still not working (attempt <span id="calc-error-attempt"></span>). Reload the page for a fresh start.
+      </p>
       <div class="mt-4 flex flex-wrap gap-3">
         <button
           id="calc-error-reload"
@@ -133,6 +137,7 @@ const N = LIMITS.nonDrinkers;
         };
         setTimeout(showWaiting, 2000);
 
+        let presses = 0;
         const showFailed = () => {
           $('calc-error').focus();
           $('calc-error').scrollIntoView({ block: 'center' });
@@ -153,8 +158,13 @@ const N = LIMITS.nonDrinkers;
         };
         form.onsubmit = () => {
           form.dataset.queued = '';
+          presses++;
           if (unsettled()) showWaiting();
-          else showFailed();
+          else {
+            $('calc-error-attempt').textContent = presses;
+            $('calc-error-again').hidden = false;
+            showFailed();
+          }
           return false;
         };
       </script>

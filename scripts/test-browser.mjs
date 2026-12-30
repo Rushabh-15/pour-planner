@@ -249,6 +249,27 @@ try {
   await open('/');
   ok(await page(`return root.state === 'empty' && !$('calc-error').checkVisibility()`), 'a normal visit shows none of this');
 
+  console.log('Pressing Calculate again while it fails:');
+  const panelText = `$('calc-error').innerText`;
+  /** Press Calculate from down at the button. True if that visibly changed the panel, brought it into view and focused it. */
+  const press2 = () => page(`$('calc-btn').scrollIntoView({ block: 'start', behavior: 'instant' }); $('calc-btn').focus(); const before = ${panelText}; calc();
+    await new Promise((r) => setTimeout(r, 700)); const box = $('calc-error').getBoundingClientRect();
+    return !$('calc-error').hidden && ${panelText} !== before && box.top >= 0 && box.bottom <= innerHeight && document.activeElement === $('calc-error') && ${panelText}.match(/attempt \\d+/)?.[0]`);
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 600, deviceScaleFactor: 1, mobile: false });
+  await open('/');
+  await page(`console.error = () => {}; window.realFormat = Number.prototype.toLocaleString; Number.prototype.toLocaleString = () => { throw new Error('boom'); }; calc()`);
+  ok(await page(`return root.state === 'crashed' && !/attempt/.test(${panelText})`), 'first crash: the panel appears');
+  const again = [await press2(), await press2()];
+  ok(again.join() === 'attempt 2,attempt 3', `every press after that changes it, shows it and focuses it (${again.join(', ')})`);
+  await page(`Number.prototype.toLocaleString = window.realFormat; calc()`);
+  ok(await page(`return root.state === 'shown' && $('calc-error').hidden`), 'and it goes once Calculate works');
+  await block(['*Calculator*.js']);
+  await open('/');
+  const dead = [await press2(), await press2()];
+  ok(dead.join() === 'attempt 1,attempt 2', `the same when the calculator didn’t load (${dead.join(', ')})`);
+  await block([]);
+  await cdp('Emulation.clearDeviceMetricsOverride');
+
   console.log('The error page:');
   const buttons = `[...document.querySelectorAll('main section :is(a, button)')].filter((el) => el.checkVisibility()).map((el) => el.innerText).join()`;
   for (const path of ['/500', '/500.html']) {

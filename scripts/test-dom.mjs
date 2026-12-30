@@ -330,6 +330,9 @@ function tools(window) {
   window.history.replaceState = () => { throw new Error('boom'); };
   calc();
   ok(root.state === 'crashed' && !$('calc-error').hidden, 'a throw shows the crash panel');
+  ok($('calc-error-again').hidden && $('calc-error').getAttribute('role') === 'alert' && $('calc-error').contains($('calc-error-again')), 'in a region that is announced when it changes');
+  calc();
+  ok(root.state === 'crashed' && !$('calc-error-again').hidden && /attempt 2/.test($('calc-error-again').textContent), 'crashing again changes it');
   window.history.replaceState = realReplace;
   window.console.error = realError;
 
@@ -340,6 +343,12 @@ function tools(window) {
   ok(!$('calc-error').hidden && $('calc-status').dataset.kind !== 'error', 'editing alone does not dismiss the panel');
   calc();
   ok(root.state === 'shown' && $('calc-error').hidden, 'the next successful calculation clears it');
+  window.console.error = () => {};
+  window.history.replaceState = () => { throw new Error('boom'); };
+  calc();
+  ok(root.state === 'crashed' && $('calc-error-again').hidden, 'and a later crash starts counting afresh');
+  window.history.replaceState = realReplace;
+  window.console.error = realError;
   await window.happyDOM?.close?.();
 }
 

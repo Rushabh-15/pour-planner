@@ -259,6 +259,7 @@ if (form) {
       // Only pull focus on the FIRST reveal, so repeated recalcs don't yank a
       // keyboard user out of the form they're still editing.
       if (firstReveal) focusResults();
+      $('manual-copy').hidden = true; // it was for the previous plan
       syncUrl(inputs);
     } catch (err) {
       crash(err);
@@ -363,11 +364,30 @@ if (form) {
     statusTimer = window.setTimeout(() => (statusEl.textContent = ''), 2500);
   }
 
+  // When copying is blocked: show the text, selected, until the user dismisses it
+  // or calculates a new plan.
+  const manualCopyEl = $('manual-copy') as HTMLElement;
+  const manualCopyText = $('manual-copy-text') as HTMLTextAreaElement;
+  let manualCopyOpener: HTMLElement | null = null;
+  function showManualCopy(text: string, opener: HTMLElement) {
+    manualCopyOpener = opener;
+    manualCopyText.value = text;
+    manualCopyEl.hidden = false;
+    manualCopyText.focus();
+    manualCopyText.select();
+  }
+  manualCopyText.addEventListener('focus', () => manualCopyText.select());
+  $('manual-copy-dismiss').addEventListener('click', () => {
+    manualCopyEl.hidden = true;
+    manualCopyOpener?.focus();
+  });
+
   $('copy-btn').addEventListener('click', async () => {
     const plan = planOf(state);
     if (!plan) return;
-    const ok = await copyText(toPlainText(plan.result));
-    status(ok ? 'Shopping list copied!' : 'Press Ctrl/⌘+C to copy.');
+    const text = toPlainText(plan.result);
+    if (await copyText(text)) status('Shopping list copied!');
+    else showManualCopy(text, $('copy-btn'));
   });
   $('print-btn').addEventListener('click', () => {
     if (planOf(state)) window.print();
@@ -382,7 +402,7 @@ if (form) {
       sharing = false;
     });
     if (outcome === 'copied') status('Shareable link copied!');
-    if (outcome === 'blocked') status(url);
+    if (outcome === 'blocked') showManualCopy(url, $('share-btn'));
   });
 
   // ── anything the user did before this script loaded ──────────────────────

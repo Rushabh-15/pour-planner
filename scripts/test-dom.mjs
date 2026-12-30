@@ -439,4 +439,30 @@ function mountForSharing({ share, clipboardWorks = true }) {
   await busy.window.happyDOM?.close?.();
 }
 
+{
+  const blocked = mountForSharing({ clipboardWorks: false });
+  const { $, click, calc, set, window } = blocked;
+  const selected = () => {
+    const el = $('manual-copy-text');
+    return window.document.activeElement === el && el.selectionStart === 0 && el.selectionEnd === el.value.length;
+  };
+  await click('share-btn');
+  ok(!$('manual-copy').hidden && /\?m=c&g=80&/.test($('manual-copy-text').value) && selected(),
+     'copying blocked → the link is shown, already selected');
+  await wait(2700);
+  ok(!$('manual-copy').hidden, 'and it stays past the usual message timeout');
+  await click('manual-copy-dismiss');
+  ok($('manual-copy').hidden && window.document.activeElement === $('share-btn'), 'Dismiss hides it and returns focus to Share');
+
+  await click('copy-btn');
+  ok(/SHOPPING LIST/.test($('manual-copy-text').value) && selected(), 'Copy list blocked → the list is shown, already selected');
+  set('guests', '0');
+  calc();
+  ok(!$('manual-copy').hidden, 'a rejected Calculate keeps it');
+  set('guests', '90');
+  calc();
+  ok($('manual-copy').hidden, 'calculating again hides it');
+  await window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

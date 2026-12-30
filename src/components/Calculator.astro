@@ -69,14 +69,9 @@ const N = LIMITS.nonDrinkers;
     </div>
 
     <!-- ───────────────────────── INPUTS ───────────────────────── -->
-    <!--
-      `action` is spelled out because it otherwise reads as the full address, plan
-      included, which Analytics' form tracking would report.
-    -->
     <form
       id="calc-form"
       data-default-preset={presetId}
-      action={Astro.url.pathname}
       class="rounded-xl border border-hairline bg-canvas p-6 shadow-card sm:p-7"
       novalidate
     >

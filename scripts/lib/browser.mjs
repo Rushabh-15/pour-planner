@@ -23,15 +23,22 @@ export function checker() {
   return ok;
 }
 
+/** The file dist/ would serve for an address, or null for a 404. */
+export function distFile(url) {
+  let file = join(dist, new URL(url, 'http://x').pathname);
+  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+  if (!existsSync(file)) return null;
+  return { type: TYPES[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) };
+}
+
 /** Serve dist/. `beforeScript()` may return a promise that holds back .js files. */
 export async function serveDist(beforeScript = async () => {}) {
   const server = http.createServer(async (req, res) => {
-    let file = join(dist, new URL(req.url, 'http://x').pathname);
-    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-    if (!existsSync(file)) { res.writeHead(404); res.end(); return; }
-    if (extname(file) === '.js') await beforeScript();
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
-    res.end(readFileSync(file));
+    const file = distFile(req.url);
+    if (!file) { res.writeHead(404); res.end(); return; }
+    if (file.type === 'text/javascript') await beforeScript();
+    res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-cache' });
+    res.end(file.body);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   return { base: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };

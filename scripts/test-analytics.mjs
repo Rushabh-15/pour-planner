@@ -1,6 +1,8 @@
 /**
- * Proves what Google Analytics is actually told. Runs the REAL gtag.js for this
- * site in Chrome, captures every request it tries to make, and lets none leave.
+ * Proves what Google Analytics is told, and that it is told nothing without
+ * consent. Opens the built site at its real address (served from dist/, nothing
+ * is fetched from the live site), runs the REAL gtag.js, captures every request
+ * that would leave the site, and lets none through.
  *
  *   npm run build && npm run test:analytics        (add --show to print each hit)
  *
@@ -9,54 +11,54 @@
  * Analytics admin that starts leaking plan data fails here.
  */
 import { readFileSync } from 'node:fs';
-import { checker, launchChrome, serveDist, wait } from './lib/browser.mjs';
+import { SITE_URL } from '../src/config/site.config.mjs';
+import { checker, distFile, launchChrome, serveDist, wait } from './lib/browser.mjs';
 
 const ok = checker();
 const show = process.argv.includes('--show');
-const GA_ID = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf-8').match(/G-[A-Z0-9]{6,}/)[0];
+const GA_ID = readFileSync(new URL('../src/config/analytics.config.ts', import.meta.url), 'utf-8').match(/G-[A-Z0-9]{6,}/)[0];
 const gtagJs = Buffer.from(
   await (await fetch(`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`)).arrayBuffer(),
-);
+).toString('base64');
 
 // A plan whose values can't be mistaken for anything else in a request.
 const PLAN = 'm=c&g=98765&h=13.5&e=gameday&i=h&b=61&w=27&s=12&n=4321&c=1&sn=Zanzibar';
-const TAGS = 'utm_source=news&utm_campaign=june&gclid=CLICK123';
+const TAGS = 'utm_source=news&utm_campaign=june';
 const PLAN_VALUES = /98765|98,765|13\.5|4321|Zanzibar|gameday/;
 const PLAN_QUERY = /[?&](m|g|h|e|i|b|w|s|n|c|sn)=/;
 // Google's own random or fixed identifiers: digits in these mean nothing.
 const IDS = new Set(['cid', 'sid', '_p', 'gtm', 'tag_exp', 'z', 'ecid', 'gcs', 'gcd', 'tfd', '_et', 'uaw', 'ul', 'sr', 'uafvl']);
+const SETTLE = 6500; // gtag holds events for up to 5s to batch them
 
-const server = await serveDist();
+const localhost = await serveDist();
 const chrome = await launchChrome();
 
-/**
- * One visitor. `gtag`: ms until gtag.js arrives, or 'blocked'.
- * Collects every outside request except the download of gtag.js itself.
- */
-async function visitor(gtag = 0) {
+/** One visitor to the live address. `gtag`: ms until gtag.js arrives, or 'blocked'. */
+async function visitor({ gtag = 0, beforeLoad = '' } = {}) {
   const page = await chrome.newPage(`const $ = (id) => document.getElementById(id);
-    const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); };`);
+    const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); };
+    const choose = (answer) => document.querySelector('[data-consent="' + answer + '"]').click();
+    const frame = () => document.querySelector('iframe');
+    const calculate = () => { set('guests', '98765'); set('hours', '13.5'); set('nonDrinkers', '4321'); $('calc-btn').click(); };`);
   const requests = [];
-  page.onEvent(async (method, params) => {
-    if (method === 'Page.javascriptDialogOpening') return;
+  page.onEvent((method, params) => {
     if (method !== 'Fetch.requestPaused') return;
     const { requestId, request } = params;
-    if (request.url.startsWith(server.base)) return page.cdp('Fetch.continueRequest', { requestId });
-    if (request.url.includes('/gtag/js') && gtag !== 'blocked') {
-      await wait(gtag);
-      return page.cdp('Fetch.fulfillRequest', {
-        requestId, responseCode: 200, body: gtagJs.toString('base64'),
-        responseHeaders: [{ name: 'content-type', value: 'text/javascript' }],
-      }).catch(() => {});
+    const answer = (code, body = '', type = 'text/plain') =>
+      page.cdp('Fetch.fulfillRequest', { requestId, responseCode: code, body, responseHeaders: [{ name: 'content-type', value: type }] }).catch(() => {});
+    if (request.url.startsWith(localhost.base)) return page.cdp('Fetch.continueRequest', { requestId }).catch(() => {});
+    if (request.url.startsWith(`${SITE_URL}/`)) {
+      const file = distFile(request.url);
+      return file ? answer(200, file.body.toString('base64'), file.type) : answer(404);
     }
     requests.push(request);
+    if (request.url.includes('/gtag/js') && gtag !== 'blocked') return wait(gtag).then(() => answer(200, gtagJs, 'text/javascript'));
     // Answer hits as Google would; otherwise gtag retries them another way.
-    if (request.url.includes('/collect')) {
-      return page.cdp('Fetch.fulfillRequest', { requestId, responseCode: 204 }).catch(() => {});
-    }
+    if (request.url.includes('/collect')) return answer(204);
     return page.cdp('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => {});
   });
   await page.cdp('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+  if (beforeLoad) await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: beforeLoad });
 
   /** Every event sent, one entry each (a request can carry a batch in its body). */
   const events = () => requests.filter((r) => r.url.includes('/collect')).flatMap((r) => {
@@ -68,24 +70,22 @@ async function visitor(gtag = 0) {
     ...page,
     requests,
     events,
-    named: (name) => events().filter((e) => e.en === name),
-    async press(key) {
-      for (const type of ['keyDown', 'keyUp']) await page.cdp('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: 9 });
+    views: () => events().filter((e) => e.en === 'page_view').map((e) => ({ at: e.dl?.replace(SITE_URL, ''), from: e.dr?.replace(SITE_URL, ''), title: e.dt })),
+    async go(path, origin = SITE_URL) {
+      await page.cdp('Page.navigate', { url: origin + path });
+      await page.until(`location.origin === '${origin}' && document.readyState === 'complete' && $('consent-announce')`, path);
     },
-    async click(selector) {
-      const at = await page.evaluate(`const el = document.querySelector('${selector}');
-        el.scrollIntoView({ block: 'center', behavior: 'instant' });
-        const box = el.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }`);
-      for (const type of ['mousePressed', 'mouseReleased']) await page.cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
-    },
-    go: (path) => page.cdp('Page.navigate', { url: server.base + path }),
-    /** What Analytics left in the browser: [name, days it lasts]. */
-    stored: async () => {
-      const { cookies } = await page.cdp('Network.getCookies');
-      const other = await page.evaluate('return [...Object.keys(localStorage), ...Object.keys(sessionStorage)]');
-      return [...cookies.map((c) => [c.name, Math.round((c.expires - Date.now() / 1000) / 86400)]), ...other.map((k) => [k, 'storage'])];
+    async follow(href) {
+      await page.evaluate(`document.querySelector('footer a[href="${href}"]').click()`);
+      await page.until(`location.pathname === '${href}' && document.readyState === 'complete'`, href);
     },
     address: () => page.evaluate('return location.pathname + location.search'),
+    /** Everything kept in the browser: cookies as [name, days], then storage keys. */
+    async stored() {
+      const { cookies } = await page.cdp('Network.getCookies', { urls: [SITE_URL] });
+      const other = await page.evaluate(`try { return [...Object.keys(localStorage), ...Object.keys(sessionStorage)] } catch { return [] }`);
+      return { cookies: cookies.map((c) => [c.name, Math.round((c.expires - Date.now() / 1000) / 86400)]), other };
+    },
   };
 }
 
@@ -111,120 +111,217 @@ function report(name, v) {
   if (!show) return;
   for (const e of v.events()) {
     const extra = Object.entries(e).filter(([k]) => k.startsWith('ep')).map(([k, x]) => `${k}=${x}`).join(' ');
-    console.log(`    ${e.en}  dl=${e.dl?.replace(server.base, '')}  dr=${(e.dr ?? '').replace(server.base, '')}  ${extra}`);
+    console.log(`    ${e.en}  dl=${e.dl}  dr=${e.dr}  ${extra}`);
   }
-  for (const r of v.requests) if (!r.url.includes('/collect')) console.log('    other request:', r.url.slice(0, 160));
+  for (const r of v.requests) if (!r.url.includes('/collect')) console.log('    other request:', r.url.slice(0, 110));
 }
 const noLeak = (v) => {
   const found = leaks(v);
   ok(found.length === 0, `no plan data in any request${found.length ? ` — LEAKED:\n      ${[...new Set(found)].join('\n      ')}` : ''}`);
 };
+const silent = (v, { cookies }, when) => {
+  ok(v.requests.length === 0, `${when}: no request to anyone but this site (got ${v.requests.length})`);
+  ok(cookies.length === 0, `${when}: no cookies (got ${cookies.map(([n]) => n).join() || 'none'})`);
+};
 
-const SETTLE = 7000; // gtag holds events for up to 5s to batch them
-const CALCULATE = `set('guests', '98765'); set('hours', '13.5'); set('nonDrinkers', '4321'); $('calc-btn').click()`;
-
-async function freshVisit() {
+async function unanswered() {
   const v = await visitor();
-  await v.go('/');
-  await wait(1500);
-  // Real keys and a real click: gtag's form tracking ignores scripted ones.
-  await v.evaluate(`$('guests').focus(); $('guests').select()`);
-  await v.cdp('Input.insertText', { text: '777' });
-  await v.press('Tab');
-  await v.evaluate(CALCULATE);
-  await wait(300);
-  await v.click('#calc-btn');
-  await wait(300);
-  await v.evaluate(`document.querySelector('.skip-link').click()`); // hash change
-  await wait(300);
-  await v.evaluate(`set('hours', '12'); $('calc-btn').click(); window.scrollTo(0, document.body.scrollHeight)`);
-  await wait(SETTLE);
-  const before = v.named('page_view').length;
-  const address = await v.address();
-  await v.evaluate(`document.querySelector('footer a[href="/about/"]').click()`);
-  await wait(SETTLE);
-  return () => {
-    report('Fresh visit → Calculate twice, follow an in-page link, scroll → About page', v);
-    ok(/\?m=c&g=98765&h=12&/.test(address), 'the address bar holds the plan');
-    ok(before === 1, `one page view for the page load, none for the plan changes (got ${before})`);
-    ok(v.named('page_view').length === 2, `and one for the About page (got ${v.named('page_view').length})`);
-    const about = v.named('page_view').at(-1);
-    ok(about.dl === `${server.base}/about/` && about.dr === `${server.base}/`, 'About reports its address and the page it came from, without the plan');
-    ok(v.named('form_start').length > 0, 'form tracking did fire, so it is covered here');
-    noLeak(v);
-  };
-}
-
-async function sharedLink(gtag, label) {
-  const v = await visitor(gtag);
+  // Left behind by the version of this site that didn't ask, one per way they were set.
+  const parent = new URL(SITE_URL).hostname.split('.').slice(1).join('.');
+  await v.cdp('Network.setCookie', { url: SITE_URL, name: '_ga', value: 'GA1.1.1.1', domain: `.${parent}`, expires: Date.now() / 1000 + 9e6 });
+  await v.cdp('Network.setCookie', { url: SITE_URL, name: `_ga_${GA_ID.slice(2)}`, value: 'GS2', expires: Date.now() / 1000 + 9e6 });
   await v.go(`/?${PLAN}&${TAGS}`);
-  await wait(400);
-  const total = await v.evaluate(`return $('out-total').textContent`);
-  await wait(gtag + 1000);
   const address = await v.address();
-  await v.evaluate(`$('hours').focus(); $('hours').select()`);
-  await v.cdp('Input.insertText', { text: '9' });
-  await v.press('Tab');
-  await wait(SETTLE);
+  const shown = await v.evaluate(`return !$('consent').hidden && $('out-total').textContent !== ''`);
+  await v.evaluate('calculate()');
+  await wait(500);
+  await v.follow('/about/');
+  const again = await v.evaluate(`return !$('consent').hidden`);
+  await wait(1500);
   const stored = await v.stored();
   return () => {
-    report(`Shared link with campaign tags, ${label}`, v);
-    ok(total !== '', 'the plan shows without waiting for Analytics');
-    ok(address === `/?${PLAN}`, 'the address bar ends up as the plan');
-    const views = v.named('page_view');
-    // The privacy page lists these by name; update it if this ever changes.
-    const names = stored.map(([name]) => name).sort().join();
-    ok(names === `_ga,_ga_${GA_ID.slice(2)}`, `the only things stored are the two Analytics cookies (got ${names})`);
-    ok(stored.every(([, days]) => days <= 400), `which last ${stored.map(([, days]) => days).join(' and ')} days`);
-    ok(views.length === 1, `one page view (got ${views.length})`);
-    ok(views[0]?.dl === `${server.base}/?${TAGS}`, `it reports the campaign tags and click ID (${views[0]?.dl.replace(server.base, '')})`);
-    ok(v.named('form_start').length > 0, 'editing the shared plan was tracked, so it is covered here');
-    noLeak(v);
+    report('Never answered: shared link → Calculate → About', v);
+    ok(address === `/?${PLAN}`, 'the plan is in the address bar straight away');
+    ok(shown, 'the banner and the plan both show');
+    ok(again, 'the banner is still there on the next page');
+    silent(v, stored, 'before an answer');
+    ok(stored.other.length === 0, 'nothing else is stored either');
   };
 }
 
-async function backToPlan() {
+async function noThanks() {
   const v = await visitor();
   await v.go(`/?${PLAN}`);
+  await v.evaluate(`choose('denied')`);
+  const hidden = await v.evaluate(`return $('consent').hidden`);
+  await v.evaluate('calculate()');
+  await v.follow('/privacy/');
+  const remembered = await v.evaluate(`return $('consent').hidden`);
   await wait(1500);
-  await v.evaluate(`document.querySelector('footer a[href="/contact/"]').click()`);
-  await wait(1500);
-  await v.evaluate(`history.back()`);
-  await wait(SETTLE);
-  const address = await v.address();
+  const stored = await v.stored();
   return () => {
-    report('Shared link → Contact page → Back', v);
-    ok(address === `/?${PLAN}`, 'Back returns to the plan');
+    report('No thanks: shared link → Calculate → Privacy', v);
+    ok(hidden && remembered, 'the banner closes, and stays closed on the next page');
+    silent(v, stored, 'after No thanks');
+    ok(stored.other.join() === 'analytics-consent', 'only the answer itself is stored');
+  };
+}
+
+async function allowWithPlan(gtag, label) {
+  const v = await visitor({ gtag });
+  await v.go(`/?${PLAN}&${TAGS}`);
+  await v.evaluate(`choose('allowed')`);
+  await wait(300);
+  const address = await v.address();
+  await v.evaluate('calculate()');
+  await wait(500);
+  await v.evaluate(`document.querySelector('.skip-link').click(); window.scrollTo(0, 5000); set('hours', '12'); $('calc-btn').click()`);
+  await wait(gtag + SETTLE);
+  const views = v.views();
+  const stored = await v.stored();
+  return () => {
+    report(`Allow while a plan is in the address, ${label} → Calculate twice, scroll, follow an in-page link`, v);
+    ok(address === `/?${PLAN}`, 'the address bar holds the plan the whole time');
+    ok(views.length === 1, `one page view (got ${views.length})`);
+    ok(views[0]?.at === `/?${TAGS}` && /Party Alcohol Calculator/.test(views[0].title), `it reports the page and campaign tags (${views[0]?.at})`);
+    const names = stored.cookies.map(([name]) => name).sort().join();
+    // The privacy page lists these by name; update it if this ever changes.
+    ok(v.events().every((e) => e.en === 'page_view'), `the page view is all that is sent (got ${v.events().map((e) => e.en).join()})`);
+    ok(names === `_ga,_ga_${GA_ID.slice(2)}`, `it sets exactly two cookies (got ${names})`);
+    ok(stored.other.join() === 'analytics-consent', 'and stores nothing else');
     noLeak(v);
   };
 }
 
-async function neverArrives() {
-  const v = await visitor(7000);
+async function returning() {
+  const v = await visitor();
+  await v.go('/about/');
+  await v.evaluate(`choose('allowed')`);
+  await wait(1000);
   await v.go(`/?${PLAN}`);
-  await wait(600);
-  await v.cdp('Page.reload');
-  await wait(600);
-  const reloaded = await v.evaluate(`return $('guests').value + ' ' + $('out-total').textContent`);
-  await wait(5500);
   const address = await v.address();
-  await wait(5500);
+  const asked = await v.evaluate(`return !$('consent').hidden`);
+  await wait(1500);
+  await v.follow('/contact/');
+  await wait(1500);
+  await v.evaluate('history.back()');
+  await v.until(`location.pathname === '/'`, 'Back');
+  await wait(SETTLE);
+  const back = await v.address();
   return () => {
-    report('Shared link, gtag.js arrives far too late', v);
-    ok(/^98765 \d/.test(reloaded), 'reloading meanwhile keeps the plan');
-    ok(address === `/?${PLAN}`, 'the address bar stops waiting');
+    report('Allowed earlier: shared link → Contact → Back', v);
+    ok(!asked, 'not asked again');
+    ok(address === `/?${PLAN}` && back === `/?${PLAN}`, 'the plan is in the address bar straight away, and after Back');
+    const pages = v.views().map((x) => `${x.from || '-'}>${x.at}`).slice(0, 3).join(' ');
+    ok(pages === '->/about/ ->/ />/contact/', `one page view per page, each with a clean address and referrer (${pages})`);
+    ok(v.views().every((x) => !x.at.includes('analytics-frame')), 'the frame never reports itself');
     noLeak(v);
+  };
+}
+
+async function changeOfMind() {
+  const v = await visitor();
+  await v.go(`/?${PLAN}`);
+  await v.evaluate(`choose('allowed')`);
+  await wait(2500);
+  const before = await v.stored();
+  await v.evaluate(`$('cookie-settings').click()`);
+  const reopened = await v.evaluate(`return !$('consent').hidden && $('consent-note').textContent`);
+  const sent = v.requests.length;
+  await v.evaluate(`choose('denied')`);
+  const after = await v.evaluate(`return [frame() === null, $('consent').hidden, document.activeElement.id].join()`);
+  await v.evaluate('calculate()');
+  await wait(SETTLE);
+  await v.follow('/about/');
+  await wait(1500);
+  const stored = await v.stored();
+  const silentAfter = v.requests.length === sent;
+  const late = v.requests.slice(sent).map((r) => `${r.url.slice(0, 60)} ${/en=\w+/.exec(r.url + r.postData)}`).join(' | ') || 'none';
+  await v.evaluate(`$('cookie-settings').click(); choose('allowed')`);
+  await wait(1500);
+  const resumed = v.requests.length > sent;
+  return () => {
+    report('Allow → Cookie settings → No thanks → About → Cookie settings → Allow', v);
+    ok(before.cookies.length === 2, 'Analytics was running');
+    ok(reopened === 'Analytics is on.', 'Cookie settings reopens the banner and says where things stand');
+    ok(after === 'true,true,cookie-settings', 'No thanks removes Google’s code, closes the banner and returns focus');
+    ok(silentAfter, `nothing more is sent: not then, not on leaving, not on the next page (got ${late})`);
+    ok(stored.cookies.length === 0, `its cookies are gone (got ${stored.cookies.map(([n]) => n).join() || 'none'})`);
+    ok(resumed, 'and it can be allowed again');
+    noLeak(v);
+  };
+}
+
+async function changeElsewhere() {
+  const v = await visitor();
+  await v.go('/');
+  await v.evaluate(`choose('allowed')`);
+  await wait(1500);
+  await v.follow('/about/');
+  await wait(1500);
+  await v.evaluate(`$('cookie-settings').click(); choose('denied')`);
+  const sent = v.requests.length;
+  await v.evaluate(`history.back()`);
+  await v.until(`location.pathname === '/' && document.readyState === 'complete'`, 'Back');
+  // Headless Chrome may reload instead of restoring from memory, so also act that out.
+  await v.evaluate(`localStorage.setItem('analytics-consent', 'allowed'); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
+  const on = await v.evaluate('return frame() !== null');
+  const sentWhileOn = v.requests.length;
+  await v.evaluate(`localStorage.setItem('analytics-consent', 'denied'); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
+  const off = await v.evaluate('return frame() === null');
+  await v.evaluate(`localStorage.setItem('analytics-consent', 'allowed'); dispatchEvent(new StorageEvent('storage', { key: 'analytics-consent' }))`);
+  await wait(300);
+  await v.evaluate(`localStorage.setItem('analytics-consent', 'denied'); dispatchEvent(new StorageEvent('storage', { key: 'analytics-consent' }))`);
+  const offAgain = await v.evaluate('return frame() === null');
+  await wait(500);
+  const stored = await v.stored();
+  return () => {
+    report('Answer changed on another page or tab', v);
+    ok(sent === sentWhileOn, 'No thanks on one page holds after Back to an earlier one');
+    ok(on && off && offAgain, 'a page brought back from memory, or open in another tab, follows the latest answer');
+    ok(stored.cookies.length === 0, 'and no cookies are left');
+  };
+}
+
+async function cannotStore() {
+  const v = await visitor({ beforeLoad: `Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };` });
+  const w = await visitor({ beforeLoad: `Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });` });
+  const results = [];
+  for (const x of [v, w]) {
+    await x.go('/');
+    await x.evaluate(`choose('allowed')`);
+    await wait(1200);
+    results.push([await x.evaluate(`return $('consent-note').textContent`), await x.stored()]);
+  }
+  return () => {
+    report('Allow, but the browser can’t store the answer', v);
+    ok(results.every(([text]) => /stays off/.test(text)), 'the visitor is told Analytics stays off');
+    silent(v, results[0][1], 'storage full');
+    silent(w, results[1][1], 'storage blocked');
+  };
+}
+
+async function elsewhere() {
+  const v = await visitor();
+  await v.go('/', localhost.base);
+  await v.evaluate(`choose('allowed')`);
+  await wait(1500);
+  const frame = await v.evaluate('return frame() !== null');
+  return () => {
+    report('Allow on localhost, or any copy of the site', v);
+    ok(!frame && v.requests.length === 0, 'Analytics never loads');
   };
 }
 
 async function blocked() {
-  const v = await visitor('blocked');
-  await v.go(`/?${PLAN}&${TAGS}`);
+  const v = await visitor({ gtag: 'blocked' });
+  await v.go(`/?${PLAN}`);
+  await v.evaluate(`choose('allowed'); calculate()`);
   await wait(800);
-  const address = await v.address();
+  const total = await v.evaluate(`return $('calculator').dataset.state`);
   return () => {
-    report('Shared link, gtag.js blocked', v);
-    ok(address === `/?${PLAN}`, 'the address bar is the plan straight away');
+    report('Allowed, but gtag.js is blocked', v);
+    ok(total === 'shown', 'the calculator works as usual');
     noLeak(v);
   };
 }
@@ -232,20 +329,22 @@ async function blocked() {
 try {
   // Independent visitors, so they can run side by side.
   const results = await Promise.all([
-    freshVisit(),
-    sharedLink(0, 'gtag.js fast'),
-    sharedLink(1500, 'gtag.js slow'),
-    backToPlan(),
-    neverArrives(),
+    unanswered(),
+    noThanks(),
+    allowWithPlan(0, 'gtag.js fast'),
+    allowWithPlan(2000, 'gtag.js slow'),
+    returning(),
+    changeOfMind(),
+    changeElsewhere(),
+    cannotStore(),
+    elsewhere(),
     blocked(),
   ]);
-  const failures = [];
   for (const check of results) {
-    try { check(); } catch (err) { failures.push(err); console.log('  ✗', err.message); }
+    try { check(); } catch (err) { process.exitCode = 1; console.log('  ✗', err.message); }
   }
-  if (failures.length) process.exitCode = 1;
-  else console.log(`\n${ok.passed} analytics checks passed.`);
+  if (!process.exitCode) console.log(`\n${ok.passed} analytics checks passed.`);
 } finally {
   await chrome.close();
-  server.close();
+  localhost.close();
 }

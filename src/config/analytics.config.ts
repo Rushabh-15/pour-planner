@@ -1,17 +1,7 @@
-/** Google Analytics settings. See src/components/Analytics.astro for how they're used. */
-
-export const GA_ID = 'G-HZT3KKH9NF';
-
 /**
- * The only query parameters Analytics may see, besides anything starting `utm_`.
- * An allowlist on purpose: a new calculator parameter stays private by default.
+ * Google Analytics settings. It only ever loads on SITE_URL (site.config.mjs) and
+ * only after the visitor allows it: see src/lib/consent.ts and src/lib/analytics.ts.
+ *
+ * Forking this project? Use your own ID here, or '' for no Analytics.
  */
-export const AD_CLICK_IDS = [
-  'gclid', 'gclsrc', 'gbraid', 'wbraid', 'dclid', 'gad_source', 'gad_campaignid', 'srsltid', // Google
-  'fbclid', 'igshid', // Meta
-  'msclkid', // Microsoft
-  'ttclid', 'twclid', 'li_fat_id', 'epik', 'rdt_cid', 'ScCid', 'yclid',
-];
-
-/** How long a plan stays out of the address bar waiting for gtag.js to start. */
-export const GTAG_WAIT_MS = 5000;
+export const GA_ID = 'G-HZT3KKH9NF';

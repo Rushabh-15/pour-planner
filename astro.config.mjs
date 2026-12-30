@@ -4,9 +4,9 @@ import sitemap, { ChangeFreqEnum } from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { SITE_URL } from './src/config/site.config.mjs';
 
-// Error pages are noindex and must never reach crawlers, so keep them out of the
+// These are noindex and must never reach crawlers, so keep them out of the
 // generated sitemap. (Astro builds both to flat files: /404.html and /500.html.)
-const SITEMAP_EXCLUDE = ['/404', '/500', '/error'];
+const SITEMAP_EXCLUDE = ['/404', '/500', '/error', '/analytics-frame'];
 
 // https://astro.build/config
 export default defineConfig({

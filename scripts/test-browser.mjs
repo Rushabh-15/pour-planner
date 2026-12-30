@@ -1,7 +1,7 @@
 /**
  * Checks that need a real browser: things happy-dom doesn't do (range inputs
- * snapping to their step, clicks landing before the script has loaded, the
- * order analytics and the island run in).
+ * snapping to their step, clicks landing before the script has loaded, layout,
+ * and where the keyboard goes).
  *
  *   npm run build && npm run test:browser
  */
@@ -35,7 +35,7 @@ async function open(path, early) {
     await wait(150); // long enough for a native form submit to navigate away
     releaseScript();
   }
-  await until(`root.state !== 'loading' && document.readyState === 'complete'`, 'the island');
+  await until(`root?.state !== 'loading' && document.readyState === 'complete'`, 'the island');
 }
 
 try {
@@ -58,17 +58,48 @@ try {
      'on a shared link: the plan shows, the typed value stays and marks it out of date');
 
 
-  console.log('Analytics:');
-  // gtag.js usually runs after the island has rewritten the URL. It reports
-  // config.page_location, or the address at that moment when that isn't set.
-  const reported = `const config = [...dataLayer].map((a) => [...a]).find((a) => a[0] === 'config');
-    const seen = new URL(config[2]?.page_location ?? location.href).searchParams.get('utm_source');`;
-  await open('/?m=c&g=80&h=4&e=birthday&i=m&b=45&w=30&s=25&n=0&c=0&utm_source=news');
-  ok(await page(`${reported} return seen === 'news'`), 'a plan link with UTM tags still reports them');
-  ok(await page(`return root.state === 'shown' && query('utm_source') === null`), 'and the address bar holds only the plan');
-  await open('/?utm_source=news');
+  // What Analytics does with the answer is checked in test-analytics.mjs.
+  console.log('Consent banner:');
+  const press = async (key, modifiers = 0) => {
+    const text = key === 'Enter' ? { text: '\r' } : {};
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: { Tab: 9, Enter: 13 }[key], modifiers, ...text });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: { Tab: 9, Enter: 13 }[key], modifiers });
+  };
+  const focused = () => page(`return document.activeElement.innerText || document.activeElement.id`);
+  const overlap = `const box = (el) => el.getBoundingClientRect();
+    const b = box($('consent')), c = box($('calculator'));
+    return !$('consent').hidden && b.height > 0 && b.bottom <= c.top && document.documentElement.scrollWidth <= innerWidth && b.height`;
+  for (const [width, height] of [[1280, 800], [390, 844], [320, 568]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await open('/');
+    const banner = await page(overlap);
+    ok(banner && banner <= 160, `${width}px wide: above the calculator, never over it (${Math.round(banner)}px tall)`);
+  }
+  await cdp('Emulation.clearDeviceMetricsOverride');
+  ok(await page(`const [no, yes] = [...document.querySelectorAll('[data-consent]')].map((el) => {
+    const c = getComputedStyle(el), r = el.getBoundingClientRect();
+    return [Math.round(r.width), r.height, c.color, c.backgroundColor, c.borderColor, c.fontSize, c.fontWeight].join();
+  }); return no === yes`), 'No thanks and Allow are the same size and style');
   await page('calc()');
-  ok(await page(`${reported} return seen === 'news' && query('utm_source') === null`), 'so does Calculate on a tracking link');
+  ok(await page(`return root.state === 'shown' && query('g') === '40' && !$('consent').hidden`), 'the calculator works while it waits for an answer');
+
+  await page(`$('cookie-settings').focus()`);
+  await press('Enter');
+  ok(await page(`return document.activeElement === $('consent')`), 'keyboard: Cookie settings moves focus to the banner');
+  const stops = [];
+  for (let i = 0; i < 3; i++) { await press('Tab'); stops.push(await focused()); }
+  ok(stops.join() === 'Privacy policy,No thanks,Allow', `keyboard: Tab goes ${stops.join(' → ')}`);
+  await press('Tab', 8);
+  await press('Enter');
+  ok(await page(`return $('consent').hidden && document.activeElement.id === 'cookie-settings'`), 'keyboard: Enter answers, and focus returns to Cookie settings');
+  ok(await page(`return $('consent-announce').textContent === 'Analytics is off.' && $('consent-announce').getAttribute('role') === 'status'`),
+     'screen readers: the result is announced');
+  await open('/about/', undefined);
+  ok(await page(`return $('consent').hidden`), 'the answer holds on the next page');
+
+  await page('localStorage.clear()');
+  await open('/', `document.querySelector('[data-consent="denied"]').click()`);
+  ok(await page(`return $('consent').hidden && localStorage.getItem('analytics-consent') === 'denied'`), 'an answer given before the script has loaded counts');
 
 
   console.log('Drink mix (sliders snap to 5% steps here, unlike happy-dom):');

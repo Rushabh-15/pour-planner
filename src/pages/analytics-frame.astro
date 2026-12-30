@@ -1,0 +1,42 @@
+---
+/**
+ * The hidden frame Google Analytics runs in. src/lib/analytics.ts adds it to a
+ * page once the visitor has allowed it, with a cleaned description of the visit.
+ * Opened any other way, this page does nothing.
+ */
+import { GA_ID } from '../config/analytics.config';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Analytics frame</title>
+    <script is:inline define:vars={{ GA_ID }}>
+      const visit = window.frameElement?.dataset.visit;
+      if (visit) {
+        // Coming Back to a page the browser kept in memory is not a new visit, and
+        // gtag.js would report this frame's own address for it.
+        addEventListener('pageshow', (event) => event.persisted && event.stopImmediatePropagation(), true);
+
+        window.dataLayer = [];
+        window.gtag = function () {
+          dataLayer.push(arguments);
+        };
+        gtag('js', new Date());
+        gtag('config', GA_ID, {
+          ...JSON.parse(visit),
+          cookie_domain: 'none', // this host only
+          allow_google_signals: false,
+          allow_ad_personalization_signals: false,
+        });
+        const script = document.createElement('script');
+        script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
+        document.head.append(script);
+      }
+    </script>
+  </head>
+  <!-- Tall, so that it never counts as scrolled to the end. -->
+  <body style="height: 100000px"></body>
+</html>

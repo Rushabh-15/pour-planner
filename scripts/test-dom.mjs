@@ -502,7 +502,7 @@ function mountForSharing({ share, clipboardWorks = true }) {
 {
   console.log('Privacy copy:');
   const text = readPage('privacy/index.html').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  const gaId = html.match(/G-[A-Z0-9]{6,}/)[0];
+  const gaId = readPage('analytics-frame/index.html').match(/G-[A-Z0-9]{6,}/)[0];
   ok(text.includes('Google Analytics') && text.includes(`_ga_${gaId.slice(2)}`), 'the privacy page names Google Analytics and its cookies');
   const all = ['index.html', 'about/index.html', 'privacy/index.html'].map(readPage).join(' ');
   ok(!/no cookies|no tracking|not currently use any analytics|inputs stay in your browser|never transmitted/i.test(all), 'and the old untrue claims are gone');
@@ -521,6 +521,16 @@ function mountForSharing({ share, clipboardWorks = true }) {
   ok(readPage('robots.txt').includes(`Sitemap: ${SITE_URL}/sitemap-index.xml`), 'robots.txt');
   const others = [...pages.map(readPage).join(' ').matchAll(/howmuchbooze\.(?!rushabhchiparikar5\.workers\.dev)[a-z]+/g)];
   ok(others.length === 0, 'no other address for the site appears on any page');
+}
+
+// ═══════════════ Q. Consent: every page asks, no page loads Google itself ═══════════════
+{
+  console.log('Consent on every page:');
+  const pages = ['index.html', 'wedding-alcohol-calculator/index.html', 'about/index.html', 'contact/index.html', 'privacy/index.html', 'terms/index.html', '404.html', '500.html'].map(readPage);
+  const plain = pages.map((p) => p.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+  ok(plain.every((t) => t.includes('Can we count your visit? We’d like to use Google Analytics to see how many people use this site. It sets cookies. Your plan is never sent to it. Privacy policy')), 'the banner, word for word');
+  ok(pages.every((p) => /<button id="cookie-settings"/.test(p)), 'Cookie settings in the footer');
+  ok(pages.every((p) => !/googletagmanager|google-analytics|gtag/.test(p)), 'no Google script or address in the page');
 }
 
 console.log(`\n${pass} interaction checks passed.`);

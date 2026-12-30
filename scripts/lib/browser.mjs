@@ -27,6 +27,7 @@ export function checker() {
 export function distFile(url) {
   let file = join(dist, new URL(url, 'http://x').pathname);
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+  if (!existsSync(file) && existsSync(`${file}.html`)) file += '.html'; // /500, as Cloudflare does
   if (!existsSync(file)) return null;
   return { type: TYPES[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) };
 }

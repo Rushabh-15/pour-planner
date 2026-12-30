@@ -8,8 +8,11 @@ import PageHero from '../components/PageHero.astro';
 // for prerendered ones. Host-level 5xx error pages must be configured at the
 // host, and most free static hosts (Cloudflare Pages, GitHub Pages, Netlify)
 // only let you customise the 404, not 5xx. So this page exists as: (1) the
-// destination for the calculator's client-side crash fallback (see
-// src/scripts/calculator.ts), and (2) a friendly target for any manual /500 link.
+// destination of "More help" on the calculator's error card (Calculator.astro),
+// and (2) a friendly target for any manual /500 link.
+//
+// Both open it at /500, where reloading only brings this page back. The Reload
+// button is for a host that serves it at the address that failed; see the script.
 
 const link = 'font-medium text-link underline underline-offset-2 hover:opacity-80';
 const btnPrimary =
@@ -21,7 +24,7 @@ const btnSecondary =
 <Layout
   title="Something Went Wrong (500) | Pour Planner"
   ogTitle="Something went wrong — Pour Planner"
-  description="Something hiccuped on our end. A quick reload usually sorts it out."
+  description="Something hiccuped on our end. Head back to the free party & wedding alcohol calculator."
   webApp={false}
   noindex={true}
 >
@@ -29,26 +32,26 @@ const btnSecondary =
     <PageHero
       eyebrow="Error 500"
       title="Something went wrong"
-      lead="Something hiccuped while loading this page. A quick reload usually sorts it out."
+      lead="Something hiccuped on our end. Head back to the calculator and give it another go."
     >
       <div class="mt-8 flex flex-wrap gap-3">
-        <button id="reload-btn" type="button" class={btnPrimary}>Reload the page</button>
-        <a href="/#calculator" class={btnSecondary}>Back to the calculator</a>
+        <a href="/#calculator" class={btnPrimary}>Back to the calculator</a>
+        <button id="reload-btn" type="button" hidden class={btnSecondary}>Reload the page</button>
       </div>
     </PageHero>
 
     <div class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
       <h2 class="text-2xl font-semibold tracking-tight text-ink">Still stuck?</h2>
       <p class="mt-4 text-body leading-relaxed">
-        If reloading doesn’t help, head back to the <a class={link} href="/#calculator">calculator</a>
-        or <a class={link} href="/contact/">let us know</a> what happened — tell us what you were
-        doing and we’ll take a look.
+        If it keeps happening, <a class={link} href="/contact/">let us know</a> — tell us what you
+        were doing and we’ll take a look.
       </p>
     </div>
   </main>
 </Layout>
 
 <script>
-  // Wire the reload button (kept out of inline HTML so no inline-handler is needed).
-  document.getElementById('reload-btn')?.addEventListener('click', () => location.reload());
+  const reload = document.getElementById('reload-btn')!;
+  reload.hidden = /^\/500(\.html)?\/?$/.test(location.pathname);
+  reload.addEventListener('click', () => location.reload());
 </script>

@@ -5,7 +5,7 @@
  *
  *   npm run build && npm run test:browser
  */
-import { checker, launchChrome, serveDist, wait } from './lib/browser.mjs';
+import { checker, distFile, launchChrome, serveDist, wait } from './lib/browser.mjs';
 
 const ok = checker();
 
@@ -14,7 +14,7 @@ let scriptGate = Promise.resolve();
 const holdScript = () => { scriptGate = new Promise((r) => { releaseScript = r; }); };
 const server = await serveDist(() => scriptGate);
 const chrome = await launchChrome();
-const { cdp, evaluate: page, until } = await chrome.newPage(`
+const { cdp, evaluate: page, until, onEvent } = await chrome.newPage(`
   const $ = (id) => document.getElementById(id);
   const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); };
   const pick = (id, v) => { set(id, v); $(id).dispatchEvent(new Event('change', { bubbles: true })); };
@@ -248,6 +248,25 @@ try {
   }
   await open('/');
   ok(await page(`return root.state === 'empty' && !$('calc-error').checkVisibility()`), 'a normal visit shows none of this');
+
+  console.log('The error page:');
+  const buttons = `[...document.querySelectorAll('main section :is(a, button)')].filter((el) => el.checkVisibility()).map((el) => el.innerText).join()`;
+  for (const path of ['/500', '/500.html']) {
+    await cdp('Page.navigate', { url: server.base + path });
+    await until(`document.readyState === 'complete' && $('reload-btn')`, path);
+    ok(await page(`return ${buttons}`) === 'Back to the calculator' && !/reload/i.test(await page(`return document.querySelector('main').innerText`)), `at ${path}: a way back to the calculator, and no Reload, which would only reload this page`);
+  }
+  onEvent((method, { requestId }) => {
+    if (method === 'Fetch.requestPaused') cdp('Fetch.fulfillRequest', { requestId, responseCode: 500, body: distFile('/500.html').body.toString('base64'), responseHeaders: [{ name: 'content-type', value: 'text/html' }] });
+  });
+  await cdp('Fetch.enable', { patterns: [{ urlPattern: '*/about/' }] });
+  await cdp('Page.navigate', { url: `${server.base}/about/` });
+  await until(`document.readyState === 'complete' && $('reload-btn')`, 'the error at /about/');
+  ok(await page(`return ${buttons}`) === 'Back to the calculator,Reload the page', 'served at an address that failed: Reload is there too');
+  await cdp('Fetch.disable');
+  await page(`setTimeout(() => $('reload-btn').click())`);
+  await until(`document.readyState === 'complete' && document.title.startsWith('About')`, 'Reload');
+  ok(true, 'and it loads the page once the problem is gone');
 
   console.log('JavaScript off:');
   await cdp('Emulation.setScriptExecutionDisabled', { value: true });

@@ -1,11 +1,11 @@
-# 🍸 How Much Booze
+# 🍸 Pour Planner
 
 A party alcohol calculator. Enter guests, hours and the type of event, and get a shopping list in
 the units stores sell: cases of beer, bottles of wine, handles of spirits, mixers, ice and cups.
 
-**Live: <https://howmuchbooze.rushabhchiparikar5.workers.dev>**
+**Live: <https://pour-planner.rushabhchiparikar5.workers.dev>**
 
-<img src="docs/screenshot.png" alt="The calculator with a plan for a wedding with 80 guests: 490 drinks, and the start of its shopping list" width="480">
+<img src="docs/screenshot.png" alt="The Pour Planner calculator with a plan for a wedding with 80 guests: 490 drinks, and the start of its shopping list" width="480">
 
 This is a personal project. It is a static site with no backend, and the calculator is plain
 TypeScript with no UI framework.
@@ -48,6 +48,7 @@ npm run dev        # http://localhost:4321
 | `npm run test:browser`   | Checks that need a real Chrome. Run after a build               |
 | `npm run test:analytics` | What Google Analytics is sent, and when. Needs Chrome, a build and a network connection |
 | `npm run deploy`         | Build and deploy. Run `npx wrangler login` once first           |
+| `npm run deploy:redirect` | Deploy the redirect from the site's old address                |
 
 ## Engineering decisions
 
@@ -85,11 +86,13 @@ src/scripts/     what connects the logic to the page
 src/components/  parts of the page
 src/pages/       one file per page
 scripts/         tests and the social image generator
+redirect/        sends the site's old address to the new one, plan included
 ```
 
 ## Using it yourself
 
-- **Your own address:** set `SITE_URL` in [`site.config.mjs`](src/config/site.config.mjs). Canonical
+- **Your own name and address:** set `SITE_NAME` and `SITE_URL` in
+  [`site.config.mjs`](src/config/site.config.mjs), and `name` in [`wrangler.jsonc`](wrangler.jsonc). Canonical
   links, the sitemap, `robots.txt` and social tags all follow it.
 - **Your own Analytics:** set `GA_ID` in [`analytics.config.ts`](src/config/analytics.config.ts). It
   only ever loads on `SITE_URL`.

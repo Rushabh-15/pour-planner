@@ -497,4 +497,14 @@ function mountForSharing({ share, clipboardWorks = true }) {
   await window.happyDOM?.close?.();
 }
 
+// ═══════════════ O. The privacy claims match the site ═══════════════
+{
+  console.log('Privacy copy:');
+  const text = readPage('privacy/index.html').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const gaId = html.match(/G-[A-Z0-9]{6,}/)[0];
+  ok(text.includes('Google Analytics') && text.includes(`_ga_${gaId.slice(2)}`), 'the privacy page names Google Analytics and its cookies');
+  const all = ['index.html', 'about/index.html', 'privacy/index.html'].map(readPage).join(' ');
+  ok(!/no cookies|no tracking|not currently use any analytics|inputs stay in your browser|never transmitted/i.test(all), 'and the old untrue claims are gone');
+}
+
 console.log(`\n${pass} interaction checks passed.`);

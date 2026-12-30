@@ -24,11 +24,12 @@ export const SITE = {
 };
 
 /**
- * Date the legal pages (privacy, terms) were last revised. Shown to visitors,
- * so update it whenever you actually change that content — do NOT wire it to
+ * Dates the legal pages were last revised. Shown to visitors, so update one
+ * whenever you actually change that content — do NOT wire it to
  * the build date.
  */
-export const LEGAL_LAST_UPDATED = 'June 20, 2026';
+export const PRIVACY_LAST_UPDATED = 'December 30, 2026';
+export const TERMS_LAST_UPDATED = 'June 20, 2026';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Per-page <head> metadata. `description` doubles as the og:description and the
@@ -58,15 +59,15 @@ export const PAGE: Record<'home' | 'wedding' | 'about' | 'privacy' | 'terms' | '
     title: 'About | How Much Booze Party Alcohol Calculator',
     ogTitle: 'About How Much Booze — the free party alcohol calculator',
     description:
-      'How Much Booze is a free, private party & wedding alcohol calculator that turns your guest ' +
+      'How Much Booze is a free party & wedding alcohol calculator that turns your guest ' +
       'count into an exact shopping list. Learn what it does and why we built it.',
   },
   privacy: {
     title: 'Privacy Policy | How Much Booze',
     ogTitle: 'Privacy Policy — How Much Booze',
     description:
-      'How How Much Booze handles privacy: the calculator runs entirely in your browser, we don’t ' +
-      'collect or store the numbers you enter, and the site uses no cookies and no tracking.',
+      'What How Much Booze does with your information: the math runs in your browser, your plan is ' +
+      'kept in the page address, and Google Analytics counts visits without seeing your plan.',
   },
   terms: {
     title: 'Terms & Conditions | How Much Booze',
@@ -99,7 +100,7 @@ export const HERO: Record<'home' | 'wedding', HeroCopy> = {
     title: 'Party Alcohol Calculator',
     subhead:
       'How much alcohol do you need for a party? Enter your guests and hours, hit Calculate, and ' +
-      'get an exact shopping list in real store units. Free, private, no sign-up.',
+      'get an exact shopping list in real store units. Free, no sign-up.',
   },
   wedding: {
     eyebrow: 'Free wedding alcohol calculator',

@@ -30,8 +30,8 @@ Most calculators only give you a raw number of drinks. This one adds:
 - **Free to run.** Static site on Cloudflare Workers Static Assets (asset requests are unmetered on
   the free plan). The only real cost is the domain.
 - **No backend, no database, no cookies for state, no localStorage.** The calculator logic is
-  client-side; sharing/saving uses URL params + in-memory state only — the numbers you enter never
-  leave your browser.
+  client-side; sharing/saving uses URL params + in-memory state only. No
+  code of ours receives a plan, but the host sees the URL whenever a plan link is opened.
 - **Dependency-light.** No UI framework on the client — the calculator is one vanilla-TS island
   enhancing server-rendered HTML. The page content (hero, guide, FAQ) is SEO-readable without JS;
   the calculator itself needs JS to compute.
@@ -53,6 +53,7 @@ src/
 │   ├── cocktails.config.ts    #    event → 5 signature-cocktail suggestions
 │   ├── content.ts             #    page meta, hero copy, the guide + FAQ (also feeds JSON-LD)
 │   ├── contact.config.ts      #    contact email + optional (off-by-default) contact form
+│   ├── analytics.config.ts    #    Google Analytics ID + what it may see in an address
 │   └── affiliate.config.ts    #    affiliate flag + link templates (OFF by default)
 ├── lib/                       # pure, framework-free, unit-tested logic
 │   ├── calculator.ts          #    the engine: inputs → drinks → purchasable units
@@ -62,7 +63,7 @@ src/
 │   ├── plaintext.ts           #    the "Copy list" text
 │   ├── share.ts               #    copy / share, each with one named outcome
 │   ├── format.ts • types.ts
-├── components/                # Header, Hero, PageHero, Calculator, HowItWorks, Assumptions, SeoGuide, Faq, Footer
+├── components/                # Analytics (gtag, minus the plan), Header, Hero, PageHero, Calculator, HowItWorks, Assumptions, SeoGuide, Faq, Footer
 ├── pages/                     # home, wedding-alcohol-calculator, about, contact, privacy, terms, 404, 500
 ├── layouts/Layout.astro       # <head>, per-page SEO meta, OG/Twitter, JSON-LD, fonts, skip link
 ├── scripts/calculator.ts      # the only hydrating island (DOM ↔ engine, explicit Calculate flow)
@@ -71,6 +72,7 @@ scripts/
 ├── generate-og.mjs            # builds public/og.png + apple-touch-icon at prebuild
 ├── test-calc.mjs              # pure logic tests
 ├── test-browser.mjs           # checks that need a real Chrome (optional)
+├── test-analytics.mjs         # what the real gtag.js sends (needs Chrome + network)
 └── test-dom.mjs               # island integration tests (happy-dom)
 ```
 
@@ -102,6 +104,7 @@ With the flag off, copy/print/share all work and no buy buttons or ad slots appe
 | `npm run check`   | Type-check (`astro check`)                                  |
 | `npm test`        | Logic tests + build + island integration tests              |
 | `npm run test:browser` | Extra checks in an installed Chrome (after a build) |
+| `npm run test:analytics` | Prove no plan data reaches Google Analytics (after a build) |
 | `npm run deploy`  | Build and deploy to Cloudflare Workers (`wrangler deploy`)  |
 | `npm run og`      | Regenerate `public/og.png` + icons                          |
 
@@ -125,10 +128,15 @@ Semantic HTML, every input labelled, keyboard-operable sliders with ARIA, visibl
 `prefers-reduced-motion` and `prefers-color-scheme` (dark mode) respected, AA-contrast palette,
 skip link.
 
-The calculator runs entirely in your browser: the guest counts and numbers you enter are never
-sent anywhere and aren't stored (sharing uses URL params only). The site does load Google Analytics
-for aggregate traffic stats — remove the `gtag` snippet in `src/layouts/Layout.astro` if you want a
-zero-cookie, zero-analytics footprint.
+The math runs in the browser. The plan lives in the page address, so opening, reloading or leaving a
+plan URL sends it to the web host (Cloudflare) like any other address.
+
+The site loads Google Analytics on every page, which sets two cookies (`_ga`, `_ga_<id>`). It never
+gets any part of a plan: `src/components/Analytics.astro` reports only the path, `utm_*` tags and the
+ad click IDs listed in `src/config/analytics.config.ts`. `npm run test:analytics` proves it by
+running the real gtag.js and inspecting every request. If you add a parameter, cookie or tool, update
+`src/pages/privacy.astro` too. For no analytics at all, remove `<Analytics />` from
+`src/layouts/Layout.astro`.
 
 > Results are estimates — plan for your own crowd, drink and serve responsibly, and follow your
 > local laws. Intended for adults of legal drinking age.

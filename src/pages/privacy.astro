@@ -4,6 +4,7 @@ import PageHero from '../components/PageHero.astro';
 import { PAGE, PRIVACY_LAST_UPDATED } from '../config/content';
 import { AFFILIATE_ENABLED } from '../config/affiliate.config';
 import { GA_ID } from '../config/analytics.config';
+import { CONSENT_KEY } from '../lib/consent';
 import { CONTACT_EMAIL, CONTACT_FORM_ENABLED, CONTACT_FORM_PROVIDER } from '../config/contact.config';
 
 // Shared prose classes (literals so the Tailwind v4 scanner picks them up).
@@ -27,7 +28,7 @@ const mailto = `mailto:${CONTACT_EMAIL}`;
     <PageHero
       eyebrow="Privacy"
       title="Privacy Policy"
-      lead="The calculator does its math in your browser. Here is what your plan’s web address reveals, what Google Analytics is sent, and what stays with you."
+      lead="The calculator does its math in your browser. Here is what your plan’s web address reveals, and what Google Analytics is sent if you allow it."
     />
 
     <div class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
@@ -45,10 +46,11 @@ const mailto = `mailto:${CONTACT_EMAIL}`;
             plan, and opening it sends it to our web host.
           </li>
           <li>
-            We use Google Analytics to count visits. It sets two cookies. It is not sent your guest
-            count, hours, drink mix or anything else from your plan.
+            Google Analytics runs only if you press “Allow”. It sets two cookies and is never sent
+            your plan.
           </li>
-          <li>The site shows no ads.</li>
+          <li>You can change your answer at any time with “Cookie settings” at the bottom of every page.</li>
+          <li>There are no ads.</li>
         </ul>
       </section>
 
@@ -68,13 +70,10 @@ const mailto = `mailto:${CONTACT_EMAIL}`;
           <li>The address can stay in your browser history and bookmarks.</li>
           <li>
             Opening a shared link, reloading the page, or moving from it to another page on this site
-            sends the address, plan included, to our web host (see below).
+            sends the address, plan included, to our web host.
           </li>
         </ul>
-        <p class={p}>
-          Please don’t put anything private in the signature drink name. The calculator does not use
-          cookies or browser storage to remember your plan.
-        </p>
+        <p class={p}>Please don’t put anything private in the signature drink name.</p>
       </section>
 
       <section class={sec}>
@@ -88,84 +87,76 @@ const mailto = `mailto:${CONTACT_EMAIL}`;
       </section>
 
       <section class={sec}>
-        <h2 class={h2}>Google Analytics</h2>
+        <h2 class={h2}>Google Analytics, only if you allow it</h2>
         <p class={p}>
-          Every page loads Google Analytics, which helps us see how many people visit and which pages
-          they use. It starts when a page opens, and sends Google:
+          We would like to know how many people use the site, so a banner asks if we can count your
+          visit. Until you press “Allow”, and after you press “No thanks”, nothing is loaded from
+          Google, nothing is sent to Google, and no cookies are set.
         </p>
+        <p class={p}>If you allow it, each page you open sends Google:</p>
         <ul class={ul}>
-          <li>the page you are on and its title, with your plan removed from the address;</li>
+          <li>the page’s address and title, without your plan;</li>
+          <li>
+            campaign tags that start with <code>utm_</code>, if the link you followed had them;
+          </li>
           <li>the page or site you came from, without anything after a “?” in its address;</li>
-          <li>
-            campaign tags and ad click IDs, if the link you followed had them (for example
-            <code>utm_source</code> or <code>gclid</code>);
-          </li>
-          <li>
-            actions such as opening a page, scrolling to the bottom, how long the page was in use, and
-            starting to fill in the calculator, including which field you used first but not what you
-            typed;
-          </li>
           <li>your language, screen size, browser and operating system;</li>
-          <li>a random ID stored in a cookie, so that repeat visits can be counted.</li>
+          <li>
+            a random ID from a cookie, and how many visits it has made, so that repeat visits can be
+            told apart from new ones.
+          </li>
         </ul>
         <p class={p}>
-          Before the “Last updated” date above, the page addresses sent to Google Analytics could
-          include plan details. They no longer do.
-        </p>
-        <p class={p}>
           Like any request, this also shows Google your IP address, from which a rough location can be
-          worked out. Google explains
+          worked out. Google’s script also sends Google occasional technical reports about itself.
+          Google explains
           <a class={link} href="https://policies.google.com/technologies/partner-sites">how it uses information from sites that use its services</a>.
         </p>
-      </section>
-
-      <section class={sec}>
-        <h2 class={h2}>Cookies</h2>
         <p class={p}>
-          The only cookies set by the site’s code are the two from Google Analytics:
-          <code>_ga</code>, which holds the random ID, and <code>{GA_COOKIE}</code>, which keeps track
-          of your current visit. Both ask to be kept for two years; some browsers delete them
-          sooner.
-        </p>
-        <p class={p}>
-          You can delete or block them in your browser settings, use a content blocker, or install
-          Google’s
-          <a class={link} href="https://tools.google.com/dlpage/gaoptout">Analytics opt-out add-on</a>.
-          The calculator works the same without Analytics.
+          An earlier version of this site ran Google Analytics without asking, and the page addresses
+          it sent could include plan details. This version does neither. It also deletes the cookies
+          the earlier one left, unless you press “Allow”.
         </p>
       </section>
 
       <section class={sec}>
-        <h2 class={h2}>Advertising</h2>
-        <p class={p}>
-          We do not currently show ads, and the site does not load any advertising network’s code.
-        </p>
-        {/* FILL IN IF ENABLED — Advertising:
-            If you add ads, name the ad network, note that ad partners may set cookies or use device
-            identifiers to personalise ads, link to their policies, and explain any choices (such as
-            opting out of personalised advertising). */}
+        <h2 class={h2}>Cookies, and how your answer is stored</h2>
+        <ul class={ul}>
+          <li>
+            <strong class="font-medium text-ink">Your answer</strong> is saved in your browser’s local
+            storage under the name <code>{CONSENT_KEY}</code>, as “allowed” or “denied”. It stays
+            there until you change it or clear this site’s data. If your browser can’t store it, we
+            treat it as a no.
+          </li>
+          <li>
+            <strong class="font-medium text-ink">If you press “Allow”</strong>, Google Analytics sets
+            two cookies: <code>_ga</code>, which holds the random ID, and <code>{GA_COOKIE}</code>,
+            which keeps track of your current visit. Both ask to be kept for two years; some browsers
+            delete them sooner.
+          </li>
+        </ul>
+        <p class={p}>The site’s code stores nothing else in your browser.</p>
       </section>
 
       <section class={sec}>
-        <h2 class={h2}>Affiliate links</h2>
-        {AFFILIATE_ENABLED ? (
+        <h2 class={h2}>Changing your mind</h2>
+        <p class={p}>
+          Press “Cookie settings” at the bottom of any page and choose again. “No thanks” stops Google
+          Analytics straight away and deletes its two cookies. It does not delete visits Google has
+          already counted. The calculator works the same either way.
+        </p>
+      </section>
+
+      {AFFILIATE_ENABLED && (
+        <section class={sec}>
+          <h2 class={h2}>Affiliate links</h2>
           <p class={p}>
             How Much Booze contains affiliate links to third-party retailers. If you click one and
             make a purchase, we may earn a commission at no extra cost to you. Those retailers are
-            independent businesses with their own privacy practices — see “Third-party links” below.
+            independent businesses with their own privacy practices.
           </p>
-        ) : (
-          <p class={p}>
-            How Much Booze does not currently use affiliate links. We may add links to retailers in
-            the future — for example, to help you buy the items on your shopping list. If we do, we
-            will update this section.
-          </p>
-        )}
-        {/* FILL IN IF ENABLED — Affiliate links:
-            When you turn affiliate links on (AFFILIATE_ENABLED in src/config/affiliate.config.ts),
-            the paragraph above already switches to the disclosure wording. Add any extra detail your
-            affiliate programs require (e.g. the Amazon Associates disclosure) here. */}
-      </section>
+        </section>
+      )}
 
       {CONTACT_FORM_ENABLED && (
         <section class={sec}>
@@ -181,56 +172,23 @@ const mailto = `mailto:${CONTACT_EMAIL}`;
       )}
 
       <section class={sec}>
-        <h2 class={h2}>Third-party links</h2>
+        <h2 class={h2}>Age</h2>
         <p class={p}>
-          How Much Booze may link to third-party websites, such as retailers where you can buy items
-          on your shopping list. We do not control those sites, and their privacy practices are
-          their own. When you follow a link off our site, we encourage you to read the privacy
-          policy of wherever you land.
+          How Much Booze is about buying alcohol and is meant for adults of legal drinking age. It is
+          not directed to children.
         </p>
       </section>
 
       <section class={sec}>
-        <h2 class={h2}>Children’s privacy and age</h2>
+        <h2 class={h2}>Questions, requests and changes</h2>
         <p class={p}>
-          How Much Booze is intended for adults of legal drinking age and is about planning the
-          purchase of alcohol. It is not directed to children, and the calculator does not ask for
-          anyone’s name, contact details or age. If you believe a child has sent us personal
-          information, please
-          <a class={link} href={mailto}>contact us</a> and we will address it.
+          Depending on where you live, you may have the right to see or delete information about you,
+          or to object to its use. Email us at <a class={link} href={mailto}>{CONTACT_EMAIL}</a> with
+          any request or question. Analytics visits are tied to a random ID and not to your name, so we
+          may need the ID from your <code>_ga</code> cookie to find them. If you email us, we receive
+          your address and whatever you write.
         </p>
-      </section>
-
-      <section class={sec}>
-        <h2 class={h2}>Your privacy rights (GDPR and CCPA/CPRA)</h2>
-        <p class={p}>
-          Laws such as the EU/UK General Data Protection Regulation (GDPR) or the California Consumer
-          Privacy Act as amended by the CPRA (CCPA/CPRA) may give you rights over personal data about
-          you, including the rights to access, correct or delete it, to object to its use, and to opt
-          out of its “sale” or “sharing”.
-        </p>
-        <p class={p}>
-          The information described above under Google Analytics and our web host may count as personal data where you live. It is linked to a random ID or an
-          IP address rather than to your name, so if you write to us about it we may need the ID from
-          your <code>_ga</code> cookie to find it. To make a request or ask a question, email us at
-          <a class={link} href={mailto}>{CONTACT_EMAIL}</a>.
-        </p>
-      </section>
-
-      <section class={sec}>
-        <h2 class={h2}>Changes to this policy</h2>
-        <p class={p}>
-          We may update this policy as the site changes — for example, if we add
-          advertising or affiliate links. When we do, we will revise the “Last updated” date above,
-          so please check back from time to time.
-        </p>
-      </section>
-
-      <section class={sec}>
-        <h2 class={h2}>Contact us</h2>
-        <p class={p}>
-          Questions about this policy? Email us at <a class={link} href={mailto}>{CONTACT_EMAIL}</a>.
-        </p>
+        <p class={p}>If this page changes, so will the “Last updated” date at the top.</p>
       </section>
     </div>
   </main>

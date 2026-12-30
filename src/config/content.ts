@@ -68,7 +68,7 @@ export const PAGE: Record<'home' | 'wedding' | 'about' | 'privacy' | 'terms' | '
     ogTitle: 'Privacy Policy — How Much Booze',
     description:
       'What How Much Booze does with your information: the math runs in your browser, your plan is ' +
-      'kept in the page address, and Google Analytics counts visits without seeing your plan.',
+      'kept in the page address, and Google Analytics runs only if you allow it.',
   },
   terms: {
     title: 'Terms & Conditions | How Much Booze',

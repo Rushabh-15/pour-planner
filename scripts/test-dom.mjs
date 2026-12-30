@@ -504,8 +504,9 @@ function mountForSharing({ share, clipboardWorks = true }) {
   const text = readPage('privacy/index.html').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const gaId = readPage('analytics-frame/index.html').match(/G-[A-Z0-9]{6,}/)[0];
   ok(text.includes('Google Analytics') && text.includes(`_ga_${gaId.slice(2)}`), 'the privacy page names Google Analytics and its cookies');
+  ok(text.includes('only if you press “Allow”') && text.includes('analytics-consent') && text.includes('Cookie settings'), 'says it needs a yes, how the answer is stored and how to change it');
   const all = ['index.html', 'about/index.html', 'privacy/index.html'].map(readPage).join(' ');
-  ok(!/no cookies|no tracking|not currently use any analytics|inputs stay in your browser|never transmitted/i.test(all), 'and the old untrue claims are gone');
+  ok(!/uses? no cookies|no tracking|not currently use any analytics|inputs stay in your browser|never transmitted|Every page loads Google Analytics|gclid/i.test(all), 'and the old untrue claims are gone');
 }
 
 // ═══════════════ P. Every absolute address comes from SITE_URL ═══════════════

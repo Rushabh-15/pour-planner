@@ -48,6 +48,22 @@ function mount(url) {
   return window;
 }
 
+/** Shorthands for driving a mounted page. */
+function tools(window) {
+  const $ = (id) => window.document.getElementById(id);
+  const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true }));
+  return {
+    $,
+    fire,
+    /** Type a value; commit() also leaves the field, as a real user would. */
+    set: (id, v) => { $(id).value = v; fire($(id), 'input'); },
+    commit: (id, v) => { $(id).value = v; fire($(id), 'input'); fire($(id), 'change'); },
+    calc: () => fire($('calc-form'), 'submit'),
+    root: $('calculator').dataset,
+    query: () => window.location.search,
+  };
+}
+
 // ════════════════════════ A. Fresh visit (no URL params) ════════════════════════
 {
   const window = mount('https://howmuchbooze.com/');
@@ -210,6 +226,39 @@ function mount(url) {
   ok(root.state === 'rejected' && root.result === 'outdated', 'data-state / data-result expose the lifecycle');
   ok(/id="calculator"[^>]*data-state="loading"/.test(html), 'server HTML says "loading" until the script takes over');
 
+  await window.happyDOM?.close?.();
+}
+
+// ═══════════════ E. Unreadable numbers are rejected, never calculated as NaN ═══════════════
+{
+  console.log('Unreadable numbers:');
+  const window = mount('https://howmuchbooze.com/');
+  const { $, set, calc, root, query } = tools(window);
+
+  set('guests', '');
+  calc();
+  ok(root.state === 'rejected' && $('results').hidden, 'blank guests → rejected, no result card');
+  ok($('calc-status').dataset.kind === 'error', 'blank guests → error shown');
+  ok(!/NaN/.test(query()), 'blank guests → no NaN in the URL');
+
+  set('guests', '50');
+  calc();
+  const total = $('out-total').textContent;
+  const url = query();
+  for (const field of ['guests', 'hours']) {
+    const before = $(field).value;
+    set(field, '');
+    calc();
+    ok(root.state === 'rejected' && root.result === 'outdated', `blank ${field} with an earlier result → rejected, result marked outdated`);
+    ok($('out-total').textContent === total && query() === url, `blank ${field} → earlier result and URL untouched`);
+    ok(/out of date/.test($('calc-status').textContent), `blank ${field} → the message says the list is out of date`);
+    set(field, before);
+    calc();
+  }
+
+  set('nonDrinkers', '');
+  calc();
+  ok(root.state === 'shown' && !/NaN/.test(query()), 'blank non-drinkers counts as none, no NaN in the URL');
   await window.happyDOM?.close?.();
 }
 

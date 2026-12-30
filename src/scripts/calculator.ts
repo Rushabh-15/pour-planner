@@ -20,7 +20,7 @@
  * paints the outcome; see dispatch() and render().
  */
 
-import { EMPTY, planOf, transition, viewOf } from '../lib/calc-state';
+import { EMPTY, missingEssential, planOf, transition, viewOf } from '../lib/calc-state';
 import type { CalcEvent, CalcState, Plan } from '../lib/calc-state';
 import { calculate } from '../lib/calculator';
 import { decode, encode, sanitizeInputs } from '../lib/url';
@@ -107,7 +107,7 @@ if (form) {
       },
       signatureCocktail: sigToggle.checked,
       signatureName: sigNameEl.value,
-      nonDrinkers: parseInt(nonDrinkersEl.value, 10),
+      nonDrinkers: parseInt(nonDrinkersEl.value, 10) || 0, // blank = none
     });
   }
 
@@ -121,6 +121,13 @@ if (form) {
     sigToggle.checked = s.signatureCocktail;
     sigNameEl.value = s.signatureName;
     setMixUI(s.mix);
+  }
+
+  /** Show the clamped numbers. A blank or unreadable field is left as the user has it. */
+  function showNumbers(s: CalculatorInputs) {
+    if (guestsEl.value !== '') guestsEl.value = String(s.guests);
+    if (hoursEl.value !== '') hoursEl.value = String(s.hours);
+    if (nonDrinkersEl.value !== '') nonDrinkersEl.value = String(s.nonDrinkers);
   }
 
   function setMixUI(mix: DrinkMix) {
@@ -235,15 +242,14 @@ if (form) {
       const inputs = readForm();
       // Reflect any clamping back into the fields so what they see is what was
       // used (e.g. a typo'd 999999 guests shows the clamped value).
-      guestsEl.value = String(inputs.guests);
-      hoursEl.value = String(inputs.hours);
-      nonDrinkersEl.value = String(inputs.nonDrinkers);
+      showNumbers(inputs);
 
-      if (inputs.guests <= 0 || inputs.hours <= 0) {
+      const missing = missingEssential(inputs);
+      if (missing) {
         // Don't reveal a zero result — nudge for the two essentials instead, and
         // send focus to the first field that needs fixing.
         dispatch({ type: 'rejected' });
-        (inputs.guests <= 0 ? guestsEl : hoursEl).focus();
+        (missing === 'guests' ? guestsEl : hoursEl).focus();
         return;
       }
 
@@ -263,10 +269,7 @@ if (form) {
 
   // Numbers: mark stale on input; re-clamp the display on blur.
   function resyncNumbers() {
-    const s = readForm();
-    guestsEl.value = String(s.guests);
-    hoursEl.value = String(s.hours);
-    nonDrinkersEl.value = String(s.nonDrinkers);
+    showNumbers(readForm());
   }
   for (const el of [guestsEl, hoursEl, nonDrinkersEl]) {
     el.addEventListener('input', markEdited);

@@ -36,6 +36,14 @@ export type CalcEvent =
   | { type: 'rejected' }
   | { type: 'crashed' };
 
+/** The essential a set of inputs is missing, or null when it can be calculated. */
+export function missingEssential(inputs: CalculatorInputs): 'guests' | 'hours' | null {
+  // `!(n > 0)` rather than `n <= 0`: a blank field reads as NaN, which must fail too.
+  if (!(inputs.guests > 0)) return 'guests';
+  if (!(inputs.hours > 0)) return 'hours';
+  return null;
+}
+
 export const EMPTY: CalcState = { status: 'empty' };
 
 /** The plan on screen, whatever state it is in (null when there is none). */
@@ -80,6 +88,7 @@ export interface CalcView {
 
 const STALE_TEXT = 'Inputs changed — recalculate to update your list.';
 const REJECTED_TEXT = 'Enter at least 1 guest and a duration to calculate.';
+const OUTDATED_TEXT = 'The list below is out of date.';
 
 export function viewOf(state: CalcState): CalcView {
   const plan = planOf(state);
@@ -92,6 +101,8 @@ export function viewOf(state: CalcState): CalcView {
     crashed: state.status === 'crashed',
   };
   if (state.status === 'stale') view.cue = { kind: 'stale', text: STALE_TEXT };
-  if (state.status === 'rejected') view.cue = { kind: 'error', text: REJECTED_TEXT };
+  if (state.status === 'rejected') {
+    view.cue = { kind: 'error', text: outdated ? `${REJECTED_TEXT} ${OUTDATED_TEXT}` : REJECTED_TEXT };
+  }
   return view;
 }

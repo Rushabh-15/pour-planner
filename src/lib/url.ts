@@ -8,9 +8,10 @@ import { LIMITS, SIGNATURE, defaultInputs } from '../config/calculator.config';
 import type { CalculatorInputs, DrinkMix, Intensity, Mode, PresetId } from './types';
 
 const MODE_TO_CODE: Record<Mode, string> = { quick: 'q', custom: 'c', build: 'b' };
-const CODE_TO_MODE: Record<string, Mode> = { q: 'quick', c: 'custom', b: 'build' };
+// Maps, not objects: a link's `i=constructor` must not find Object.prototype.
+const CODE_TO_MODE = new Map<string, Mode>([['q', 'quick'], ['c', 'custom'], ['b', 'build']]);
 const INT_TO_CODE: Record<Intensity, string> = { light: 'l', moderate: 'm', heavy: 'h' };
-const CODE_TO_INT: Record<string, Intensity> = { l: 'light', m: 'moderate', h: 'heavy' };
+const CODE_TO_INT = new Map<string, Intensity>([['l', 'light'], ['m', 'moderate'], ['h', 'heavy']]);
 const VALID_PRESETS: PresetId[] = [
   'wedding', 'bbq', 'birthday', 'cocktail', 'holiday', 'nye', 'gameday', 'graduation', 'custom',
 ];
@@ -118,8 +119,8 @@ export function decode(search: string): CalculatorInputs {
   if (!search || search === '?') return sanitizeInputs(base);
   const p = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
 
-  const mode = CODE_TO_MODE[p.get('m') ?? ''] ?? base.mode;
-  const intensity = CODE_TO_INT[p.get('i') ?? ''] ?? base.intensity;
+  const mode = CODE_TO_MODE.get(p.get('m') ?? '') ?? base.mode;
+  const intensity = CODE_TO_INT.get(p.get('i') ?? '') ?? base.intensity;
   const presetRaw = p.get('e') as PresetId | null;
 
   const raw: CalculatorInputs = {

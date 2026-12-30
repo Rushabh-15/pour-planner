@@ -165,6 +165,13 @@ ok(look(S.stale) === 'outdated Recalculate stale false', 'stale view');
 ok(look(S.rejected) === 'outdated Recalculate error false', 'rejected view, earlier plan');
 ok(look({ status: 'rejected', previous: null }) === 'none Calculate error false', 'rejected view, no earlier plan');
 
+// 20. Names inherited from Object.prototype are not valid codes.
+for (const key of ['constructor', 'toString', '__proto__']) {
+  const r = decode('?g=50&h=4&e=' + key + '&i=' + key + '&m=' + key);
+  ok(r.intensity === 'moderate' && r.mode === 'custom' && r.preset === 'birthday', key + ' falls back to the defaults');
+  ok(!/NaN|undefined/.test(calculate(r).formula + encode(r)), key + ' never reaches the formula or the URL');
+}
+
 console.log('\\n' + pass + ' checks passed.');
 `;
 

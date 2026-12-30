@@ -23,6 +23,8 @@ let consent = readConsent();
 let opener: HTMLElement | null = null; // what opened the settings, to return to
 /** "No thanks" holds for this page only: an earlier "Allow" is stuck in storage. */
 let unsavedNo = false;
+const UNSAVED_NO =
+  'Your browser couldn’t save this choice. Analytics is off on this page, but it may be on again on the next one.';
 
 function apply() {
   if (consent === 'allowed') startAnalytics();
@@ -51,7 +53,7 @@ function answer(choice: 'allowed' | 'denied') {
   if (consent === choice && !unsavedNo) close();
   else {
     const problem = unsavedNo
-      ? 'Your browser couldn’t save this choice. Analytics is off on this page, but it may be on again on the next one.'
+      ? UNSAVED_NO
       : 'Your browser can’t store this choice, so Analytics stays off.';
     showNote(problem);
     announce.textContent = problem;
@@ -65,7 +67,7 @@ banner.addEventListener('click', (event) => {
 
 settings.addEventListener('click', () => {
   opener = settings;
-  showNote(STATUS[consent]);
+  showNote(unsavedNo ? UNSAVED_NO : STATUS[consent]);
   banner.hidden = false;
   banner.focus();
   banner.scrollIntoView({ block: 'center' });

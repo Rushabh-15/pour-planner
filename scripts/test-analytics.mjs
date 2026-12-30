@@ -318,12 +318,13 @@ async function noThanksNotSaved() {
     const back = await v.evaluate(look);
     await wait(500);
     const quiet = v.requests.length === before;
+    const reopened = await v.evaluate(`$('cookie-settings').click(); ${look}`);
     let next = null;
     if (after.saved === null) {
       await v.follow('/about/');
       next = await v.evaluate(look);
     }
-    results.push({ v, after, back, quiet, next, stored: await v.stored() });
+    results.push({ v, after, back, quiet, reopened, next, stored: await v.stored() });
   }
   return () => {
     const [removed, stuck] = results;
@@ -331,6 +332,7 @@ async function noThanksNotSaved() {
     ok(!removed.after.on && removed.after.saved === null && removed.after.said === 'Analytics is off.', 'the earlier Allow is removed instead');
     ok(!removed.next.on && removed.next.open, 'so the next page has no Analytics, and asks again');
     ok(!stuck.after.on && stuck.after.open && /couldn’t save this choice/.test(stuck.after.note) && stuck.after.said === stuck.after.note, `if that fails too, it says so: "${stuck.after.note}"`);
+    ok(stuck.reopened.note === stuck.after.note && !stuck.reopened.on, 'opening Cookie settings again still says so');
     ok(!stuck.back.on && stuck.after.saved === 'allowed', 'and Analytics stays off on this page, also after Back');
     ok(removed.quiet && stuck.quiet && stuck.stored.cookies.length === 0, 'nothing more is sent, and no cookies are left');
   };

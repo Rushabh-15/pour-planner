@@ -36,6 +36,9 @@ import {
 } from '../lib/render';
 import { toPlainText } from '../lib/plaintext';
 import { copyText, shareLink } from '../lib/share';
+import type { ShareOutcome } from '../lib/share';
+import { IDLE, REPEAT_PRESS, afterAttempt } from '../lib/action-status';
+import type { ActionStatus, Attempt, Standing } from '../lib/action-status';
 import { money, num } from '../lib/format';
 import { PRESETS, inputsForPreset, mixForIntensity } from '../config/calculator.config';
 import { cocktailsForPreset } from '../config/cocktails.config';
@@ -296,7 +299,7 @@ if (form) {
       cappedEl.textContent = cappedEl.hidden
         ? ''
         : `Non-drinkers can’t outnumber guests, so we counted ${num(inputs.nonDrinkers)} instead of ${num(entered)}.`;
-      $('manual-copy').hidden = true; // it was for the previous plan
+      setAction(IDLE); // it was about the previous plan
       syncUrl(inputs);
     } catch (err) {
       crash(err);
@@ -389,52 +392,69 @@ if (form) {
   });
 
   // ── copy / print / share (operate on the displayed result) ───────────────
-  let statusTimer = 0;
-  function status(msg: string) {
-    statusEl.textContent = msg;
-    window.clearTimeout(statusTimer);
-    statusTimer = window.setTimeout(() => (statusEl.textContent = ''), 2500);
+  // What the space below the buttons says is one value: see src/lib/action-status.ts.
+  const manualCopyEl = $('manual-copy') as HTMLElement;
+  const manualCopyWhy = $('manual-copy-why') as HTMLElement;
+  const manualCopyText = $('manual-copy-text') as HTMLTextAreaElement;
+  const MANUAL_WHY = {
+    blocked: 'Copying is blocked in this browser.',
+    busy: 'The share sheet is already open. If you can’t see it, use the link.',
+  };
+  let action: ActionStatus = IDLE;
+
+  /** Change and paint the status. The only place that does. */
+  function setAction(next: ActionStatus) {
+    if (next === action) return;
+    action = next;
+    rootEl.dataset.actionStatus = next.kind;
+    statusEl.textContent = next.kind === 'message' ? next.text : '';
+    manualCopyEl.hidden = next.kind !== 'manual';
+    if (next.kind === 'manual') {
+      manualCopyWhy.textContent = MANUAL_WHY[next.reason];
+      manualCopyText.value = next.text;
+      manualCopyText.focus();
+      manualCopyText.select();
+    }
+    if (next.kind === 'message' && next.brief) {
+      window.setTimeout(() => action === next && setAction(IDLE), 2500);
+    }
   }
 
-  // When copying is blocked: show the text, selected, until the user dismisses it
-  // or calculates a new plan.
-  const manualCopyEl = $('manual-copy') as HTMLElement;
-  const manualCopyText = $('manual-copy-text') as HTMLTextAreaElement;
-  let manualCopyOpener: HTMLElement | null = null;
-  function showManualCopy(text: string, opener: HTMLElement) {
-    manualCopyOpener = opener;
-    manualCopyText.value = text;
-    manualCopyEl.hidden = false;
-    manualCopyText.focus();
-    manualCopyText.select();
+  function standingOf(plan: Plan): Standing {
+    const shown = planOf(state);
+    if (!shown || encode(shown.inputs) !== encode(plan.inputs)) return 'replaced';
+    return viewOf(state).result === 'outdated' ? 'outdated' : 'current';
   }
+  const finish = (attempt: Attempt, outcome: ShareOutcome | 'printed') =>
+    setAction(afterAttempt(action, attempt, outcome, standingOf(attempt.plan)));
+
   manualCopyText.addEventListener('focus', () => manualCopyText.select());
   $('manual-copy-dismiss').addEventListener('click', () => {
-    manualCopyEl.hidden = true;
-    manualCopyOpener?.focus();
+    const button = action.kind === 'manual' ? action.button : 'copy';
+    setAction(IDLE);
+    $(`${button}-btn`).focus();
   });
 
   $('copy-btn').addEventListener('click', async () => {
     const plan = planOf(state);
     if (!plan) return;
     const text = toPlainText(plan.result);
-    if (await copyText(text)) status('Shopping list copied!');
-    else showManualCopy(text, $('copy-btn'));
+    finish({ button: 'copy', plan, text }, (await copyText(text)) ? 'copied' : 'blocked');
   });
   $('print-btn').addEventListener('click', () => {
-    if (planOf(state)) window.print();
+    const plan = planOf(state);
+    if (!plan) return;
+    window.print();
+    finish({ button: 'print', plan, text: '' }, 'printed');
   });
-  let sharing = false; // a share sheet is open: ignore repeat clicks
   $('share-btn').addEventListener('click', async () => {
     const plan = planOf(state);
-    if (!plan || sharing) return;
+    if (!plan) return;
+    // Ignore a double click, but no longer than that: the sheet may never report back.
+    if (action.kind === 'sharing' && Date.now() - action.since < REPEAT_PRESS) return;
     const url = `${location.origin}${location.pathname}?${encode(plan.inputs)}`;
-    sharing = true;
-    const outcome = await shareLink(url).finally(() => {
-      sharing = false;
-    });
-    if (outcome === 'copied') status('Shareable link copied!');
-    if (outcome === 'blocked') showManualCopy(url, $('share-btn'));
+    setAction({ kind: 'sharing', since: Date.now() });
+    finish({ button: 'share', plan, text: url }, await shareLink(url));
   });
 
   // ── anything the user did before this script loaded ──────────────────────
@@ -485,6 +505,7 @@ if (form) {
   setPresetBlurb();
   applySigVisibility();
   refreshSuggestions();
+  rootEl.dataset.actionStatus = action.kind;
   dispatch({ type: 'started' });
 
   // Take over from the inline handlers. The button is type="submit", so this also

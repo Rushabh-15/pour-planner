@@ -33,6 +33,8 @@ const N = LIMITS.nonDrinkers;
   that it never will. data-shared is present when the address holds a plan.
   data-missing names the fields a rejected Calculate (or link) needs filled in:
   "guests", "hours" or "guests hours". Absent when nothing is missing.
+  data-action-status is how the last Copy / Print / Share went: "idle", "sharing",
+  "message" (see #action-status) or "manual" (see #manual-copy-text).
   data-link-notes (JSON, see LinkNotes in src/lib/url.ts) appears when a link had
   parameters that were ignored, defaulted, clamped or still needed.
 -->
@@ -380,15 +382,18 @@ const N = LIMITS.nonDrinkers;
             Share
           </button>
         </div>
-        <p id="action-status" class="mt-2 h-4 text-center text-xs text-link" role="status" aria-live="polite"></p>
+        <p id="action-status" class="mt-2 min-h-4 text-center text-xs text-link" role="status" aria-live="polite"></p>
 
-        <!-- Shown only when the browser blocks copying: the text, ready to copy by hand. -->
+        <!-- Shown when the browser can't copy or share: the text, ready to copy by hand. -->
         <div id="manual-copy" hidden class="mt-2 rounded-lg border border-hairline bg-canvas-soft p-4">
           <label for="manual-copy-text" class="block text-sm text-body">
-            Copying is blocked in this browser.
+            <span id="manual-copy-why"></span>
             <span class="pointer-coarse:hidden">Press Ctrl/⌘+C to copy this:</span>
             <span class="hidden pointer-coarse:inline">Press and hold the text to copy it:</span>
           </label>
+          <p class="when-outdated mt-1 text-sm font-medium text-ink">
+            This is for the plan shown here. Your latest changes aren’t included.
+          </p>
           <textarea id="manual-copy-text" readonly rows="4"
             class="mt-2 w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-ink break-all"></textarea>
           <button id="manual-copy-dismiss" type="button"

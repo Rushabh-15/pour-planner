@@ -10,6 +10,8 @@ export type ShareOutcome =
   | 'shared'
   /** The user closed the share sheet: do nothing more. */
   | 'cancelled'
+  /** A share sheet is still open, or the browser believes so. */
+  | 'busy'
   /** On the clipboard. */
   | 'copied'
   /** Neither was possible. */
@@ -45,7 +47,9 @@ export async function shareLink(url: string): Promise<ShareOutcome> {
       await navigator.share({ title: SITE_NAME, text: 'My party shopping list', url });
       return 'shared';
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return 'cancelled';
+      const name = (err as { name?: string } | null)?.name;
+      if (name === 'AbortError') return 'cancelled';
+      if (name === 'InvalidStateError') return 'busy';
       /* the sheet isn't usable here — fall back to clipboard */
     }
   }

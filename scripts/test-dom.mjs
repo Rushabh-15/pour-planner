@@ -530,6 +530,92 @@ function mountForSharing({ share, clipboardWorks = true }) {
   await window.happyDOM?.close?.();
 }
 
+// ═══════════════ L2. Copy / share: one status, always about the plan it was for ═══════════════
+{
+  console.log('Copy and share status:');
+  /** What is showing: the message, the panel, or nothing. Never both. */
+  const showing = ({ $, root }) => {
+    const message = $('action-status').textContent;
+    const panel = $('manual-copy').hidden ? '' : $('manual-copy').querySelector('label').textContent.replace(/\s+/g, ' ').trim();
+    assert.ok(!(message && panel), `both showing: ${message} / ${panel}`);
+    assert.equal(root.actionStatus, panel ? 'manual' : message ? 'message' : root.actionStatus === 'sharing' ? 'sharing' : 'idle');
+    return message || panel;
+  };
+  const TAIL = 'Your latest changes aren’t included.';
+
+  // Edited since: every way of sending the plan says so, and still sends the plan on screen.
+  const sheet = mountForSharing({ share: async () => {} });
+  sheet.set('guests', '200');
+  await sheet.click('share-btn');
+  ok(showing(sheet) === `Shared the plan for 80 guests. ${TAIL}`, `shared: "${showing(sheet)}"`);
+  await sheet.click('copy-btn');
+  ok(showing(sheet) === `Copied the list for 80 guests. ${TAIL}` && /80 guests/.test(sheet.log.copied[0]), `copied: "${showing(sheet)}"`);
+  sheet.set('guests', '');
+  sheet.calc();
+  await sheet.click('share-btn');
+  ok(sheet.root.state === 'rejected' && showing(sheet) === `Shared the plan for 80 guests. ${TAIL}`, 'the same after a rejected Calculate');
+  const sheetWait = wait(2700).then(() => ok(showing(sheet).endsWith(TAIL), 'it stays, unlike a plain "copied"'));
+  const noSheet = mountForSharing({});
+  noSheet.set('guests', '200');
+  await noSheet.click('share-btn');
+  ok(showing(noSheet) === `Copied the link to the plan for 80 guests. ${TAIL}` && /[?&]g=80&/.test(noSheet.log.copied[0]), `link copied: "${showing(noSheet)}"`);
+  noSheet.calc();
+  ok(showing(noSheet) === '', 'recalculating clears it');
+  await noSheet.click('share-btn');
+  ok(showing(noSheet) === 'Shareable link copied!' && /[?&]g=200&/.test(noSheet.log.copied[1]), 'and then there is nothing to warn about');
+  await wait(2700);
+  ok(showing(noSheet) === '', 'a plain "copied" goes away by itself');
+  await sheetWait;
+  await sheet.window.happyDOM?.close?.();
+  await noSheet.window.happyDOM?.close?.();
+
+  // Blocked, then not.
+  let allowed = false;
+  const flaky = mountForSharing({});
+  Object.defineProperty(flaky.window.navigator, 'clipboard', { configurable: true, value: { writeText: async () => { if (!allowed) throw new Error('blocked'); } } });
+  await flaky.click('share-btn');
+  ok(/Copying is blocked/.test(showing(flaky)), 'copying blocked → the panel');
+  allowed = true;
+  await flaky.click('copy-btn');
+  ok(showing(flaky) === 'Shopping list copied!', 'a copy that then works replaces the panel');
+  await flaky.window.happyDOM?.close?.();
+
+  // Recalculated while a copy was still waiting (a permission prompt, say).
+  for (const [ends, expected] of [['fail', 'That was the earlier plan. Press Copy list again.'], ['done', `Copied the list for 80 guests. ${TAIL}`]]) {
+    const slow = mountForSharing({});
+    let finish;
+    Object.defineProperty(slow.window.navigator, 'clipboard', { configurable: true, value: { writeText: () => new Promise((done, fail) => { finish = { done, fail }; }) } });
+    await slow.click('copy-btn');
+    slow.set('guests', '200');
+    slow.calc();
+    finish[ends]();
+    await wait(5);
+    ok(showing(slow) === expected, `recalculated meanwhile, copy ${ends === 'fail' ? 'blocked' : 'worked'}: "${showing(slow)}"`);
+    await slow.window.happyDOM?.close?.();
+  }
+
+  // The browser never says the sheet closed.
+  const sheets = [];
+  let answer = 'open'; // what the browser does with another share(): 'open' a sheet, or say one is still open
+  const silent = mountForSharing({ share: (w) => (answer === 'open' ? new Promise((done) => { sheets.push(done); }) : Promise.reject(new w.DOMException('busy', 'InvalidStateError'))) });
+  await silent.click('share-btn');
+  await wait(1100);
+  answer = 'busy';
+  await silent.click('share-btn');
+  ok(/share sheet is already open/.test(showing(silent)) && !/blocked/i.test(showing(silent)) && /[?&]g=80&/.test(silent.$('manual-copy-text').value) && silent.log.copied.length === 0,
+     `pressed again while it is open: no error, clipboard untouched, link offered ("${showing(silent)}")`);
+  answer = 'open';
+  await silent.click('share-btn');
+  ok(sheets.length === 2 && showing(silent) === '', 'and Share is never locked: as soon as the browser allows it, a new sheet opens');
+  answer = 'busy';
+  await wait(1100);
+  await silent.click('share-btn');
+  sheets[1]();
+  await wait(5);
+  ok(showing(silent) === '', 'when the sheet does report back, the panel goes');
+  await silent.window.happyDOM?.close?.();
+}
+
 // ═══════════════ M. Typing 0 guests is the same mistake as leaving it blank ═══════════════
 {
   console.log('Zero guests:');

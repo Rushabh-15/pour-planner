@@ -1,6 +1,7 @@
 ---
 import '@fontsource-variable/inter';
 import '../styles/global.css';
+import Analytics from '../components/Analytics.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { SITE } from '../config/content';
@@ -79,17 +80,9 @@ const faqLd =
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <!-- Google tag (gtag.js) -->
-    <script async is:inline src="https://www.googletagmanager.com/gtag/js?id=G-HZT3KKH9NF"></script>
-    <script is:inline>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-
-      // Pin the address as it was opened: the calculator rewrites the URL to the
-      // plan alone, which would drop utm_* tags before gtag.js gets to read them.
-      gtag('config', 'G-HZT3KKH9NF', { page_location: location.href });
-    </script>
+    <!-- Never send a plan (it lives in the query string) to another site. -->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <Analytics />
 
     <title>{title}</title>
     <meta name="description" content={description} />

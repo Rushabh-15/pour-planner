@@ -213,7 +213,10 @@ if (form) {
 
   /** The URL always mirrors the plan on screen (shareable, no storage). */
   function syncUrl(inputs: CalculatorInputs) {
-    history.replaceState(null, '', `${location.pathname}?${encode(inputs)}`);
+    const query = `?${encode(inputs)}`;
+    // Analytics.astro decides when the address bar may show a plan.
+    if (window.planAddress) window.planAddress.show(query);
+    else history.replaceState(null, '', location.pathname + query);
   }
 
   /**
@@ -442,7 +445,7 @@ if (form) {
   // friendly inline error panel.
   try {
     const replayEarlyEdits = takeEarlyEdits();
-    const entry = readLink(window.location.search);
+    const entry = readLink(window.planAddress?.query ?? window.location.search);
     const pageDefault = form.dataset.defaultPreset as Exclude<PresetId, 'custom'> | undefined;
     const inputs =
       entry.kind === 'fresh' ? sanitizeInputs(inputsForPreset(pageDefault)) : entry.inputs;

@@ -1,0 +1,42 @@
+---
+/**
+ * Google Analytics. The calculator rewrites the address whenever a plan changes;
+ * gtag.js would report each rewrite as a page view, so it never hears of them.
+ */
+import { GA_ID } from '../config/analytics.config';
+---
+
+<script is:inline define:vars={{ GA_ID }}>
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () {
+    dataLayer.push(arguments);
+  };
+  gtag('js', new Date());
+  gtag('config', GA_ID, {
+    // Pin the address as opened: the calculator rewrites it to the plan alone,
+    // which would drop utm_* tags before gtag.js gets to read them.
+    page_location: location.href,
+  });
+
+  /** The calculator's way to change the address: planAddress.show('?g=50&…'). */
+  window.planAddress = {
+    query: location.search,
+    // Straight from the prototype: gtag.js wraps history.replaceState.
+    show(search) {
+      History.prototype.replaceState.call(history, null, '', location.pathname + search);
+    },
+  };
+
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
+  document.head.append(script);
+
+  // ── later address changes are not page views ───────────────────────────
+  // First in line on window, so gtag.js's own listeners never run. Nothing else
+  // on the site uses these events; in-page links still scroll as usual.
+  const hide = (event) => event.stopImmediatePropagation();
+  addEventListener('popstate', hide, true);
+  addEventListener('hashchange', hide, true);
+  addEventListener('pageshow', (event) => event.persisted && hide(event), true);
+</script>

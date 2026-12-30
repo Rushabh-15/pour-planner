@@ -175,6 +175,20 @@ try {
   ok(await page(`return query('g') === '150' && $('out-summary').textContent.includes('150 guests')`), 'Back after recalculating: the address still describes the plan on screen');
 
 
+  console.log('Back, when the browser did not keep the page in memory:');
+  for (const [path, expected] of [['/', '/40/4/birthday/moderate/45/30/25/false'], ['/' + PLAN, `${PLAN}/80/4/bbq/moderate/70/15/15/false`]]) {
+    await open(path);
+    // Every kind of control, changed. An unload listener keeps the page out of Chrome's back/forward memory.
+    await page(`addEventListener('unload', () => {}); pick('preset', 'nye'); set('mix-wine', '80'); $('sig-toggle').checked = true; $('sig-toggle').dispatchEvent(new Event('change')); setTimeout(() => { location.href = '/about/'; })`);
+    await until(`location.pathname === '/about/' && document.readyState === 'complete'`, 'About');
+    await page(`setTimeout(() => history.back())`);
+    await until(`location.pathname === '/' && document.readyState === 'complete' && root.state !== 'loading'`, 'Back');
+    await wait(300); // the browser puts old values back late
+    const now = await page(`return [location.search, $('guests').value, $('hours').value, $('preset').value, document.querySelector('[name=intensity]:checked').value, labels(), $('sig-toggle').checked].join('/')`);
+    ok(await page(`return performance.getEntriesByType('navigation')[0].type === 'back_forward'`) && now === expected, `${path.slice(0, 5)}: the form matches ${path === '/' ? 'a fresh visit' : 'the plan on screen'}, not a mix of old and new`);
+    ok(await page(`return ['beer', 'wine', 'spirits'].map((d) => $('mix-' + d).value).join('/') === labels()`), 'and the sliders agree with their labels');
+  }
+
   console.log('Slow script:');
   const SHARED = '/' + PLAN;
   const look = `({ state: root.state, cue: $('calc-status').checkVisibility() ? $('calc-status').innerText : '', panel: $('calc-error').checkVisibility() ? $('calc-error').innerText : '',

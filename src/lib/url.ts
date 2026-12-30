@@ -65,15 +65,15 @@ export function normalizeMix(mix: DrinkMix): DrinkMix {
   return { beer, wine, spirits };
 }
 
+/** Whole non-drinkers within their limits and no more than `guests`, unless that is missing (blank or 0). */
+export function clampNonDrinkers(nonDrinkers: number, guests: number): number {
+  const { min, max } = LIMITS.nonDrinkers;
+  return clamp(Math.round(nonDrinkers), min, guests > 0 ? Math.min(max, guests) : max);
+}
+
 /** Clamp/normalize a raw inputs object so calculate() always gets clean data. */
 export function sanitizeInputs(raw: CalculatorInputs): CalculatorInputs {
   const guests = clamp(Math.round(raw.guests), LIMITS.guests.min, LIMITS.guests.max);
-  const nonDrinkers = clamp(
-    Math.round(raw.nonDrinkers),
-    LIMITS.nonDrinkers.min,
-    // Can't have more DDs than guests — but a missing guest count (blank or 0) is no cap.
-    guests > 0 ? Math.min(LIMITS.nonDrinkers.max, guests) : LIMITS.nonDrinkers.max,
-  );
   return {
     mode: raw.mode,
     guests,
@@ -83,7 +83,7 @@ export function sanitizeInputs(raw: CalculatorInputs): CalculatorInputs {
     mix: normalizeMix(raw.mix),
     signatureCocktail: !!raw.signatureCocktail,
     signatureName: (raw.signatureName || '').slice(0, 60),
-    nonDrinkers,
+    nonDrinkers: clampNonDrinkers(raw.nonDrinkers, guests),
   };
 }
 

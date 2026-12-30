@@ -268,7 +268,7 @@ function tools(window) {
 {
   console.log('Clearing Guests:');
   const window = mount(`${SITE_URL}/`);
-  const { $, commit, calc, query } = tools(window);
+  const { $, set, commit, calc, query } = tools(window);
   commit('nonDrinkers', '10');
   commit('guests', '');
   ok($('nonDrinkers').value === '10', 'leaving a blank Guests field keeps the non-drinkers count');
@@ -277,8 +277,24 @@ function tools(window) {
   commit('guests', '50');
   calc();
   ok(/[?&]n=10\b/.test(query()), 'and it is used once Guests is filled in');
+  const capped = () => !$('capped-note').hidden && $('capped-note').textContent;
   commit('guests', '5');
-  ok($('nonDrinkers').value === '5', 'non-drinkers still cannot exceed a real guest count');
+  ok($('nonDrinkers').value === '10' && !capped(), 'fewer guests than non-drinkers: nothing changes while typing');
+  commit('guests', '50');
+  calc();
+  ok(/[?&]n=10\b/.test(query()) && !capped(), 'so correcting a mistyped guest count keeps all 10');
+  commit('guests', '5');
+  set('hours', '');
+  calc();
+  ok($('nonDrinkers').value === '10' && !capped(), 'a rejected Calculate does not cap them either');
+  set('hours', '4');
+  calc();
+  ok($('nonDrinkers').value === '5' && /[?&]g=5&.*[?&]n=5\b/.test(query()), 'Calculate caps them at the guest count, and the field shows it');
+  ok(/counted 5\b.*\b10\b/.test(capped()) && $('capped-note').getAttribute('role') === 'status' && $('results').contains($('capped-note')), `and says so with the results: "${capped()}"`);
+  set('guests', '60');
+  ok(capped(), 'the message stays while that list is on screen');
+  calc();
+  ok(!capped() && /[?&]n=5\b/.test(query()), 'and goes with the next one');
   await window.happyDOM?.close?.();
 }
 

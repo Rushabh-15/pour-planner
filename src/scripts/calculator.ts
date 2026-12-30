@@ -24,7 +24,7 @@
 import { LOADING, missingEssential, planOf, transition, viewOf } from '../lib/calc-state';
 import type { CalcEvent, CalcState, Plan } from '../lib/calc-state';
 import { calculate } from '../lib/calculator';
-import { encode, readLink, readNumber, readWhole, sanitizeInputs } from '../lib/url';
+import { clampNonDrinkers, encode, readLink, readNumber, readWhole, sanitizeInputs } from '../lib/url';
 import {
   renderShoppingList,
   renderBreakdown,
@@ -66,6 +66,7 @@ if (form) {
   const shoppingEl = $('shopping-list') as HTMLElement;
   const breakdownEl = $('breakdown') as HTMLElement;
   const kegEl = $('keg') as HTMLElement;
+  const cappedEl = $('capped-note') as HTMLElement;
   const printSheetEl = $('print-sheet') as HTMLElement;
   const statusEl = $('action-status') as HTMLElement;
 
@@ -134,6 +135,13 @@ if (form) {
     if (hoursEl.value !== '') hoursEl.value = String(s.hours);
     if (nonDrinkersEl.value !== '') nonDrinkersEl.value = String(s.nonDrinkers);
   }
+
+  /**
+   * Non-drinkers as entered. Only Calculate caps them at the guest count: a typo in
+   * Guests must not lower a number that may be out of sight inside Customize.
+   */
+  const enteredNonDrinkers = () =>
+    clampNonDrinkers(readWhole(nonDrinkersEl.value) || 0, Infinity);
 
   function setMix(next: DrinkMix) {
     mix = next;
@@ -251,12 +259,9 @@ if (form) {
   function runCalculate() {
     try {
       const inputs = readForm();
-      // Reflect any clamping back into the fields so what they see is what was
-      // used (e.g. a typo'd 999999 guests shows the clamped value).
-      showNumbers(inputs);
-
       const missing = missingEssential(inputs);
       if (missing) {
+        resyncNumbers();
         // Don't reveal a zero result — nudge for the two essentials instead, and
         // send focus to the first field that needs fixing.
         dispatch({ type: 'rejected' });
@@ -264,11 +269,20 @@ if (form) {
         return;
       }
 
+      // Reflect any clamping back into the fields so what they see is what was
+      // used (e.g. a typo'd 999999 guests shows the clamped value).
+      const entered = enteredNonDrinkers();
+      showNumbers(inputs);
+
       const firstReveal = planOf(state) === null;
       dispatch({ type: 'calculated', plan: { inputs, result: calculate(inputs) } });
       // Only pull focus on the FIRST reveal, so repeated recalcs don't yank a
       // keyboard user out of the form they're still editing.
       if (firstReveal) focusResults();
+      cappedEl.hidden = entered === inputs.nonDrinkers;
+      cappedEl.textContent = cappedEl.hidden
+        ? ''
+        : `Non-drinkers can’t outnumber guests, so we counted ${num(inputs.nonDrinkers)} instead of ${num(entered)}.`;
       $('manual-copy').hidden = true; // it was for the previous plan
       syncUrl(inputs);
     } catch (err) {
@@ -282,7 +296,7 @@ if (form) {
 
   // Numbers: mark stale on input; re-clamp the display on blur.
   function resyncNumbers() {
-    showNumbers(readForm());
+    showNumbers({ ...readForm(), nonDrinkers: enteredNonDrinkers() });
   }
   for (const el of [guestsEl, hoursEl, nonDrinkersEl]) {
     el.addEventListener('input', markEdited);

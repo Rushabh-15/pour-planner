@@ -33,8 +33,8 @@ const SETTLE = 6500; // gtag holds events for up to 5s to batch them
 const localhost = await serveDist();
 const chrome = await launchChrome();
 
-/** One visitor to the live address. `gtag`: ms until gtag.js arrives, or 'blocked'. */
-async function visitor({ gtag = 0, beforeLoad = '' } = {}) {
+/** One visitor to the live address. `gtag`: ms until gtag.js arrives, or 'blocked'. `lost`: a script of ours that doesn't arrive. */
+async function visitor({ gtag = 0, beforeLoad = '', lost = null } = {}) {
   const page = await chrome.newPage(`const $ = (id) => document.getElementById(id);
     const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); };
     const choose = (answer) => document.querySelector('[data-consent="' + answer + '"]').click();
@@ -48,7 +48,7 @@ async function visitor({ gtag = 0, beforeLoad = '' } = {}) {
       page.cdp('Fetch.fulfillRequest', { requestId, responseCode: code, body, responseHeaders: [{ name: 'content-type', value: type }] }).catch(() => {});
     if (request.url.startsWith(localhost.base)) return page.cdp('Fetch.continueRequest', { requestId }).catch(() => {});
     if (request.url.startsWith(`${SITE_URL}/`)) {
-      const file = distFile(request.url);
+      const file = lost?.test(request.url) ? null : distFile(request.url);
       return file ? answer(200, file.body.toString('base64'), file.type) : answer(404);
     }
     requests.push(request);
@@ -336,6 +336,31 @@ async function noThanksNotSaved() {
   };
 }
 
+async function consentScriptFails() {
+  const results = [];
+  // It listens for this event just before it acts on the answer.
+  const throws = `const real = window.addEventListener; window.addEventListener = function (type, ...rest) { if (type === 'pageshow') throw new Error('boom'); return real.call(this, type, ...rest); };`;
+  for (const how of [{ lost: /ConsentBanner/ }, { beforeLoad: throws }]) {
+    for (const answer of [null, 'allowed']) {
+      const v = await visitor(how);
+      await v.go('/about/');
+      if (answer) await v.evaluate(`localStorage.setItem('analytics-consent', '${answer}')`);
+      await v.go(`/?${PLAN}`);
+      await v.evaluate('calculate()');
+      await wait(1500);
+      const seen = await v.evaluate(`return { frame: frame() !== null, controls: [...document.querySelectorAll('[data-consent]'), $('cookie-settings')].some((el) => el.checkVisibility({ visibilityProperty: true })), state: $('calculator').dataset.state }`);
+      results.push({ v, seen, stored: await v.stored(), name: `${how.lost ? 'missing' : 'broken'}, ${answer ? 'allowed earlier' : 'never answered'}` });
+    }
+  }
+  return () => {
+    report('The consent script fails', results[0].v);
+    for (const { v, seen, stored, name } of results) {
+      ok(!seen.frame && !seen.controls && seen.state === 'shown', `${name}: Analytics is off, nothing to press, and the calculator works`);
+      silent(v, stored, name);
+    }
+  };
+}
+
 async function elsewhere() {
   const v = await visitor();
   await v.go('/', localhost.base);
@@ -373,6 +398,7 @@ try {
     changeElsewhere(),
     cannotStore(),
     noThanksNotSaved(),
+    consentScriptFails(),
     elsewhere(),
     blocked(),
   ]);

@@ -106,9 +106,15 @@ try {
   await open('/about/', undefined);
   ok(await page(`return $('consent').hidden`), 'the answer holds on the next page');
 
+  // Buttons only once they work. The banner's space is kept meanwhile, so nothing jumps.
+  const controls = `[...document.querySelectorAll('[data-consent]'), $('cookie-settings')].filter((el) => el.checkVisibility({ visibilityProperty: true })).length`;
+  const top = `$('calculator').getBoundingClientRect().top + scrollY`;
+  await open('/', `window.seen = [${controls}, ${top}]`);
+  ok(await page(`return window.seen[0] === 0 && ${controls}`) === 1, 'already answered: Cookie settings appears once the script works');
   await page('localStorage.clear()');
-  await open('/', `document.querySelector('[data-consent="denied"]').click()`);
-  ok(await page(`return $('consent').hidden && localStorage.getItem('analytics-consent') === 'denied'`), 'an answer given before the script has loaded counts');
+  await open('/', `window.seen = [${controls}, ${top}]`);
+  ok(await page(`return window.seen[0] === 0 && ${controls}`) === 3, 'not answered: no banner or settings button until the script works, then both');
+  ok(await page(`return window.seen[1] === ${top}`), 'and the page does not move when they appear');
 
 
   console.log('Drink mix (sliders snap to 5% steps here, unlike happy-dom):');
@@ -287,6 +293,20 @@ try {
   }
   await open('/');
   ok(await page(`return root.state === 'empty' && !$('calc-error').checkVisibility()`), 'a normal visit shows none of this');
+
+  console.log('Consent script that never takes over:');
+  for (const [name, breakIt] of [
+    ['blocked', async () => { await block(['*ConsentBanner*.js']); return () => block([]); }],
+    ['failed import', async () => { await block(['*site.config*.js']); return () => block([]); }],
+    ['error during startup', () => sabotage(`Object.defineProperty(document, 'cookie', { get() { throw new Error('boom'); } });`)],
+  ]) {
+    const undo = await breakIt();
+    await open('/');
+    ok(await page(`return ${controls} === 0 && $('consent').hidden`), `${name}: no buttons that do nothing, and no gap where the banner would be`);
+    // The failed import is one the calculator needs too.
+    if (name !== 'failed import') ok(await page(`calc(); return root.state === 'shown'`), 'and the calculator works');
+    await undo();
+  }
 
   console.log('Pressing Calculate again while it fails:');
   const panelText = `$('calc-error').innerText`;

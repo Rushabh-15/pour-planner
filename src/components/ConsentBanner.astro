@@ -2,6 +2,9 @@
 /**
  * "Can we count your visit?" Sits in the page flow under the header, so it can
  * never cover the calculator. Behaviour: src/scripts/consent.ts.
+ *
+ * Its buttons, and the footer's "Cookie settings", are `invisible` until consent.ts
+ * is running: without it they would do nothing.
  */
 import { CONSENT_KEY } from '../lib/consent';
 
@@ -14,8 +17,28 @@ const button =
   hidden
   tabindex="-1"
   aria-label="Analytics cookies"
-  class="no-print border-b border-hairline bg-canvas-soft"
+  class="no-print invisible border-b border-hairline bg-canvas-soft"
 >
+  <!--
+    Before first paint: keeps the banner's space if there is something to ask, so that
+    it doesn't push the page down when consent.ts shows it. If that script can't be
+    fetched ("error"), or has run without getting that far ("load"), the space goes.
+  -->
+  <script is:inline define:vars={{ CONSENT_KEY }}>
+    let answer = null;
+    try {
+      answer = localStorage.getItem(CONSENT_KEY);
+    } catch {
+      /* storage blocked: ask */
+    }
+    const banner = document.getElementById('consent');
+    banner.hidden = answer === 'allowed' || answer === 'denied';
+    const settled = () => {
+      if (banner.classList.contains('invisible')) banner.hidden = true;
+    };
+    banner.addEventListener('load', settled, true);
+    banner.addEventListener('error', settled, true);
+  </script>
   <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-6">
     <div class="text-sm text-body">
       <p>
@@ -31,23 +54,8 @@ const button =
       <button type="button" data-consent="allowed" class={button}>Allow</button>
     </div>
   </div>
+  <!-- Inside the section on purpose: the inline script above listens here for how it went. -->
+  <script src="../scripts/consent.ts"></script>
 </section>
 <!-- Outside the banner, so it can still speak once the banner is hidden. -->
 <p id="consent-announce" role="status" class="sr-only"></p>
-<!-- Before first paint, so the banner never pushes the page down later. -->
-<script is:inline define:vars={{ CONSENT_KEY }}>
-  let answer = null;
-  try {
-    answer = localStorage.getItem(CONSENT_KEY);
-  } catch {
-    /* storage blocked: ask */
-  }
-  const banner = document.getElementById('consent');
-  banner.hidden = answer === 'allowed' || answer === 'denied';
-  // A click before consent.ts has loaded still counts: it picks this up.
-  banner.onclick = (event) => {
-    banner.dataset.early = event.target.dataset.consent ?? banner.dataset.early ?? '';
-  };
-</script>
-
-<script src="../scripts/consent.ts"></script>

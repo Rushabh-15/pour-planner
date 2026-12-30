@@ -10,6 +10,7 @@ import type { Consent } from '../lib/consent';
 const banner = document.getElementById('consent')!;
 const note = document.getElementById('consent-note')!;
 const announce = document.getElementById('consent-announce')!;
+const settings = document.getElementById('cookie-settings')!;
 
 /** Said once an answer holds, and shown when the settings are reopened. */
 const STATUS: Record<Consent, string> = {
@@ -57,14 +58,13 @@ function answer(choice: 'allowed' | 'denied') {
   }
 }
 
-banner.onclick = null; // the inline stand-in from ConsentBanner.astro
 banner.addEventListener('click', (event) => {
   const choice = (event.target as HTMLElement).dataset.consent;
   if (choice === 'allowed' || choice === 'denied') answer(choice);
 });
 
-document.getElementById('cookie-settings')?.addEventListener('click', (event) => {
-  opener = event.currentTarget as HTMLElement;
+settings.addEventListener('click', () => {
+  opener = settings;
   showNote(STATUS[consent]);
   banner.hidden = false;
   banner.focus();
@@ -94,5 +94,5 @@ window.addEventListener('pageshow', (event) => {
 });
 
 apply();
-const early = banner.dataset.early;
-if (early === 'allowed' || early === 'denied') answer(early);
+// Everything above worked, so the buttons do too: show them. See ConsentBanner.astro.
+for (const el of [banner, settings]) el.classList.remove('invisible');

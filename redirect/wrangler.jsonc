@@ -1,0 +1,13 @@
+{
+  // Takes over the site's old Cloudflare project, so its old pages (and the old
+  // Analytics code in them) stop being served. Deploy with `npm run deploy:redirect`,
+  // after the site itself is live at its new address.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // The OLD project name on purpose: it is what makes the old address.
+  "name": "howmuchbooze",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-20",
+  "workers_dev": true,
+  // Otherwise earlier versions of the old site could stay reachable.
+  "preview_urls": false
+}

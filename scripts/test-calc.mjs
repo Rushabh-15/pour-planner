@@ -16,6 +16,8 @@ import { decode, encode, normalizeMix, readLink, sanitizeInputs } from './src/li
 import { defaultInputs, inputsForPreset, mixForIntensity, PRESETS } from './src/config/calculator.config.ts';
 import { cocktailsForPreset, usesCitrus } from './src/config/cocktails.config.ts';
 import { renderBreakdown, kegSummary } from './src/lib/render.ts';
+import { SITE_URL } from './src/config/site.config.mjs';
+import redirect from './redirect/worker.mjs';
 import { EMPTY, planOf, transition, viewOf } from './src/lib/calc-state.ts';
 
 let pass = 0;
@@ -208,6 +210,16 @@ const exp = readLink('?m=c&g=1e3&h=4&e=bbq&i=m&b=7e1&w=15&s=15&n=1e1&c=0');
 ok(exp.inputs.guests === 1000 && exp.inputs.nonDrinkers === 10 && exp.inputs.mix.beer === 70, 'g=1e3 in a link means 1000');
 ok(exp.notes.clamped.length === 0, 'and is not reported as adjusted');
 ok(readLink('?g=50abc&h=4').inputs.guests === 50 && Number.isNaN(readLink('?g=1e999').inputs.guests), 'other odd values read as before');
+
+// 22. The old address sends everything on, plan and all.
+const oldSite = 'https://howmuchbooze.rushabhchiparikar5.workers.dev';
+const visit = async (path) => { const r = await redirect.fetch(new Request(oldSite + path)); return [r.status, r.headers.get('location')]; };
+const planPath = '/wedding-alcohol-calculator/?m=c&g=80&h=5&e=wedding&i=m&b=40&w=40&s=20&n=6&c=1&sn=Pi%C3%B1a+Colada%20%26%20lime';
+ok(String(await visit(planPath)) === '301,' + SITE_URL + planPath, 'redirect: permanent, same path, exactly the same plan');
+ok(JSON.stringify(readLink(new URL((await visit(planPath))[1]).search)) === JSON.stringify(readLink(new URL(oldSite + planPath).search)), 'redirect: the plan reads the same at the new address');
+ok(String(await visit('/')) === '301,' + SITE_URL + '/', 'redirect: home page');
+ok(String(await visit('/?m=q&g=80&h=5&e=wedding&utm_source=news')).endsWith('/?m=q&g=80&h=5&e=wedding&utm_source=news'), 'redirect: old quick links and campaign tags');
+ok(new URL((await visit('//example.com/x'))[1]).origin === SITE_URL, 'redirect: can only ever lead to the new site');
 
 console.log('\\n' + pass + ' checks passed.');
 `;

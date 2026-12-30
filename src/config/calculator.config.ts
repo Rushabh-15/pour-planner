@@ -208,6 +208,10 @@ export const PRESETS: Preset[] = [
   },
 ];
 
+/** The hint under Event type. */
+export const presetBlurb = (id: PresetId): string =>
+  PRESETS.find((p) => p.id === id)?.blurb ?? 'Custom mix — tune the ratio below.';
+
 export const DEFAULT_PRESET: Exclude<PresetId, 'custom'> = 'birthday';
 
 /**

@@ -1,5 +1,5 @@
 ---
-import { inputsForPreset, DEFAULT_PRESET, PRESETS, LIMITS } from '../config/calculator.config';
+import { inputsForPreset, presetBlurb, DEFAULT_PRESET, PRESETS, LIMITS } from '../config/calculator.config';
 import { cocktailsForPreset } from '../config/cocktails.config';
 import { FAILED, LOADING, LOADING_TEXT } from '../lib/calc-state';
 import { renderCocktailSuggestions } from '../lib/render';
@@ -156,6 +156,8 @@ const N = LIMITS.nonDrinkers;
 
         form.oninput = (edit) => {
           (form.early ??= []).push(edit.target);
+          // The hint is for another event now. A space keeps its line.
+          if (edit.target.id === 'preset') $('preset-blurb').textContent = '\u00a0';
         };
         form.onsubmit = () => {
           form.dataset.queued = '';
@@ -200,12 +202,13 @@ const N = LIMITS.nonDrinkers;
           ))}
           <option value="custom" selected={inputs.preset === 'custom'}>✏️ Custom</option>
         </select>
-        <p id="preset-blurb" class="mt-1.5 text-xs text-mute">Sets a sensible duration and mix you can fine-tune.</p>
+        <p id="preset-blurb" class="mt-1.5 text-xs text-mute">{presetBlurb(inputs.preset)}</p>
       </div>
       <script is:inline>
         // A shared plan hasn't been read yet: don't let this page's own numbers pass for it.
         if ('shared' in document.getElementById('calculator').dataset) {
           for (const id of ['guests', 'hours', 'preset']) document.getElementById(id).value = '';
+          document.getElementById('preset-blurb').textContent = '\u00a0'; // keeps its line
         }
       </script>
 

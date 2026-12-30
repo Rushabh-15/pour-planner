@@ -248,6 +248,15 @@ try {
   ok(await page(`return root.state === 'stale' && $('guests').value === '80' && $('hours').value === '6' && $('preset').value === 'bbq' && $('customize').checkVisibility({ visibilityProperty: true })`),
      'then the plan opens, keeping what was typed meanwhile');
 
+  const hint = `$('preset-blurb').innerText.trim()`;
+  const height = `$('preset-blurb').offsetHeight`;
+  await open('/', `window.seen = [${hint}, ${height}]`);
+  ok(await page(`return window.seen.join() === [${hint}, ${height}].join() && ${hint} !== ''`), 'the event hint does not change when the script arrives');
+  await open(SHARED, `window.seen = [${hint}, ${height}]`);
+  ok(await page(`return window.seen[0] === '' && window.seen[1] === ${height} && ${hint}`) === 'Beer-heavy and casual.', 'shared link: no hint until the plan is read, then the right one, in the same space');
+  await open('/', `set('preset', 'wedding'); window.seen = ${hint}`);
+  ok(await page(`return window.seen === '' && ${hint} !== '' && $('preset').value === 'wedding'`), 'another event picked early: the first event’s hint goes, and the right one follows');
+
   console.log('Script that never takes over:');
   await cdp('Network.enable');
   const block = (urls) => cdp('Network.setBlockedURLs', { urls });

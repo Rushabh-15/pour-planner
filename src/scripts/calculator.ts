@@ -50,7 +50,7 @@ import type { ShareOutcome } from '../lib/share';
 import { IDLE, REPEAT_PRESS, afterAttempt } from '../lib/action-status';
 import type { ActionStatus, Attempt, Standing } from '../lib/action-status';
 import { money, num } from '../lib/format';
-import { PRESETS, inputsForPreset, mixForIntensity } from '../config/calculator.config';
+import { PRESETS, inputsForPreset, mixForIntensity, presetBlurb } from '../config/calculator.config';
 import { cocktailsForPreset } from '../config/cocktails.config';
 import type { CalculatorInputs, DrinkMix, Intensity, Mode, PresetId } from '../lib/types';
 
@@ -168,8 +168,7 @@ if (form) {
   }
 
   function setPresetBlurb() {
-    const p = PRESETS.find((x) => x.id === presetEl.value);
-    blurbEl.textContent = p ? p.blurb : 'Custom mix — tune the ratio below.';
+    blurbEl.textContent = presetBlurb(presetEl.value as PresetId);
   }
 
   function applySigVisibility() {

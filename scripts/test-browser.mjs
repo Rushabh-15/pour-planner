@@ -270,6 +270,21 @@ try {
   await block([]);
   await cdp('Emulation.clearDeviceMetricsOverride');
 
+  console.log('Print date:');
+  await open('/' + PLAN);
+  const dayAfter = (days) => page(`return new Date(performance.timeOrigin + ${days} * 864e5).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })`);
+  const printed = () => page(`return document.querySelector('.print-generated').textContent.trim()`);
+  const [today, tomorrow, later] = [await dayAfter(0), await dayAfter(1), await dayAfter(2)];
+  /** The page stays open while the calendar moves on. */
+  const daysLater = (days) => page(`window.RealDate ??= Date; window.Date = class extends RealDate { constructor(...args) { if (args.length) super(...args); else super(performance.timeOrigin + ${days} * 864e5); } }`);
+  ok((await printed()).endsWith(today), 'dated today to begin with');
+  await daysLater(1);
+  await cdp('Page.printToPDF', {});
+  ok((await printed()).endsWith(tomorrow), `printed from the browser a day later: "${await printed()}"`);
+  await daysLater(2);
+  await page(`$('print-btn').click()`);
+  ok((await printed()).endsWith(later) && await page(`return document.querySelectorAll('.print-item').length > 5 && root.state === 'shown'`), 'the same from the Print button, with the list intact');
+
   console.log('The error page:');
   const buttons = `[...document.querySelectorAll('main section :is(a, button)')].filter((el) => el.checkVisibility()).map((el) => el.innerText).join()`;
   for (const path of ['/500', '/500.html']) {

@@ -74,9 +74,6 @@ if (form) {
   const printSheetEl = $('print-sheet') as HTMLElement;
   const statusEl = $('action-status') as HTMLElement;
 
-  // Stamped once on load so the printout reads the day the user actually prints.
-  const GENERATED_ON = printDate();
-
   const MIX_IDS = ['beer', 'wine', 'spirits'] as const;
   type MixId = (typeof MIX_IDS)[number];
   const mixSlider = (id: MixId) => $(`mix-${id}`) as HTMLInputElement;
@@ -224,7 +221,7 @@ if (form) {
       shopping: renderShoppingList(result),
       breakdown: renderBreakdown(result),
       keg: renderKeg(result),
-      print: renderPrintSheet(result, GENERATED_ON),
+      print: renderPrintSheet(result, printDate()),
     };
     $('out-total').textContent = num(result.breakdown.totalDrinks);
     $('out-cost').textContent = `${money(result.estCostLow)}–${money(result.estCostHigh)}`;
@@ -236,6 +233,12 @@ if (form) {
     printSheetEl.innerHTML = html.print;
     painted = plan;
   }
+
+  // Date the sheet when it is printed: the tab may have been open for days. This
+  // event also covers printing from the browser's own menu.
+  window.addEventListener('beforeprint', () => {
+    if (painted) printSheetEl.innerHTML = renderPrintSheet(painted.result, printDate());
+  });
 
   /** The URL always mirrors the plan on screen (shareable, no storage). */
   function syncUrl(inputs: CalculatorInputs) {

@@ -387,4 +387,35 @@ for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=
   }
 }
 
+// ═══════════════ L. Share: every way an attempt can end ═══════════════
+/** Mount with a result on screen and controllable share / clipboard APIs. */
+function mountForSharing({ share, clipboardWorks = true }) {
+  const window = mount('https://howmuchbooze.com/?m=c&g=80&h=4&e=birthday&i=m&b=45&w=30&s=25&n=0&c=0');
+  const log = { copied: [], shares: 0 };
+  const define = (name, value) => Object.defineProperty(window.navigator, name, { configurable: true, value });
+  define('clipboard', { writeText: async (t) => { if (!clipboardWorks) throw new Error('blocked'); log.copied.push(t); } });
+  define('share', share && (() => { log.shares++; return share(window); }));
+  const t = tools(window);
+  return { window, log, ...t, click: async (id) => { t.fire(t.$(id), 'click'); await wait(5); } };
+}
+{
+  console.log('Share:');
+  const sheet = mountForSharing({ share: async () => {} });
+  await sheet.click('share-btn');
+  ok(sheet.log.shares === 1 && sheet.log.copied.length === 0 && sheet.$('action-status').textContent === '',
+     'share sheet used → clipboard untouched, no message');
+  await sheet.window.happyDOM?.close?.();
+
+  const noSheet = mountForSharing({});
+  await noSheet.click('share-btn');
+  ok(/\?m=c&g=80&/.test(noSheet.log.copied[0]) && /link copied/.test(noSheet.$('action-status').textContent),
+     'no share sheet → link copied');
+  await noSheet.window.happyDOM?.close?.();
+
+  const broken = mountForSharing({ share: async (w) => { throw new w.DOMException('no', 'NotAllowedError'); } });
+  await broken.click('share-btn');
+  ok(broken.log.copied.length === 1, 'share sheet unavailable → falls back to copying');
+  await broken.window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

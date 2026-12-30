@@ -34,6 +34,7 @@ import {
   summaryLine,
 } from '../lib/render';
 import { toPlainText } from '../lib/plaintext';
+import { copyText, shareLink } from '../lib/share';
 import { money, num } from '../lib/format';
 import { PRESETS, inputsForPreset, mixForIntensity } from '../config/calculator.config';
 import { cocktailsForPreset } from '../config/cocktails.config';
@@ -362,29 +363,6 @@ if (form) {
     statusTimer = window.setTimeout(() => (statusEl.textContent = ''), 2500);
   }
 
-  async function copyText(text: string): Promise<boolean> {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      /* fall through to legacy path */
-    }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-
   $('copy-btn').addEventListener('click', async () => {
     const plan = planOf(state);
     if (!plan) return;
@@ -398,16 +376,9 @@ if (form) {
     const plan = planOf(state);
     if (!plan) return;
     const url = `${location.origin}${location.pathname}?${encode(plan.inputs)}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'How Much Booze', text: 'My party shopping list', url });
-        return;
-      } catch {
-        /* user cancelled or it failed — fall back to clipboard */
-      }
-    }
-    const ok = await copyText(url);
-    status(ok ? 'Shareable link copied!' : url);
+    const outcome = await shareLink(url);
+    if (outcome === 'copied') status('Shareable link copied!');
+    if (outcome === 'blocked') status(url);
   });
 
   // ── anything the user did before this script loaded ──────────────────────

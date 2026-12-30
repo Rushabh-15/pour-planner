@@ -60,6 +60,7 @@ src/
 │   ├── url.ts                 #    encode/decode + sanitize shareable state
 │   ├── render.ts              #    HTML for the dynamic result regions (server + client)
 │   ├── plaintext.ts           #    the "Copy list" text
+│   ├── share.ts               #    copy / share, each with one named outcome
 │   ├── format.ts • types.ts
 ├── components/                # Header, Hero, PageHero, Calculator, HowItWorks, Assumptions, SeoGuide, Faq, Footer
 ├── pages/                     # home, wedding-alcohol-calculator, about, contact, privacy, terms, 404, 500

@@ -33,7 +33,8 @@ const button =
     }
     const banner = document.getElementById('consent');
     banner.hidden = answer === 'allowed' || answer === 'denied';
-    const settled = () => {
+    const settled = (event) => {
+      if (event.target.type !== 'module') return; // WebKit: this script can have a "load" too
       if (banner.classList.contains('invisible')) banner.hidden = true;
     };
     banner.addEventListener('load', settled, true);

@@ -143,7 +143,8 @@ const N = LIMITS.nonDrinkers;
           $('calc-error').focus();
           $('calc-error').scrollIntoView({ block: 'center' });
         };
-        const settled = () => {
+        const settled = (event) => {
+          if (event.target.type !== 'module') return; // WebKit: an inline script can have a "load" too
           if (!unsettled()) return; // calculator.ts has started
           root.dataset.state = FAILED;
           $('calc-status').hidden = true;

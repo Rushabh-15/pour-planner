@@ -263,6 +263,10 @@ try {
   await open('/', `set('preset', 'wedding'); window.seen = ${hint}`);
   ok(await page(`return window.seen === '' && ${hint} !== '' && $('preset').value === 'wedding'`), 'another event picked early: the first event’s hint goes, and the right one follows');
 
+  // WebKit does this for an inline script that had to wait for the stylesheet.
+  await open('/', `for (const el of document.querySelectorAll('#consent script:not([src]), #calculator script:not([src])')) el.dispatchEvent(new Event('load')); window.seen = [root.state, $('consent').hidden].join()`);
+  ok(await page(`return window.seen === 'loading,false' && root.state === 'empty' && ${controls} === 3`), 'an inline script’s own load event is not taken for the main script failing');
+
   console.log('Script that never takes over:');
   await cdp('Network.enable');
   const block = (urls) => cdp('Network.setBlockedURLs', { urls });

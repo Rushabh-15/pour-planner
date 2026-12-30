@@ -349,4 +349,20 @@ for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=
   await window.happyDOM?.close?.();
 }
 
+// ═══════════════ J. A link with an unreadable guest count asks for it ═══════════════
+{
+  console.log('Unreadable guests in a link:');
+  const window = mount('https://howmuchbooze.com/?m=c&g=NaN&h=6&e=bbq&i=m&b=70&w=15&s=15&n=7&c=0');
+  const { $, commit, calc, root, query } = tools(window);
+  ok(root.state === 'rejected' && $('results').hidden, 'g=NaN → no result, asks for guests');
+  ok($('calc-status').dataset.kind === 'error' && !$('calc-status').hidden, 'g=NaN → the message is visible');
+  ok($('guests').value === '', 'g=NaN → Guests is blank, not 40');
+  ok($('hours').value === '6' && $('preset').value === 'bbq' && $('nonDrinkers').value === '7', 'the rest of the plan is filled in');
+  commit('guests', '50');
+  ok(root.state === 'empty', 'entering guests clears the message');
+  calc();
+  ok(root.state === 'shown' && /[?&]g=50&h=6&e=bbq\b/.test(query()), 'and the plan can be calculated');
+  await window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

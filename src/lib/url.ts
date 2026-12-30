@@ -103,14 +103,17 @@ export type PageEntry =
   /** Nothing to restore: show this page's own default form. */
   | { kind: 'fresh' }
   /** A shared plan: restore its inputs and show its result. */
-  | { kind: 'plan'; inputs: CalculatorInputs };
+  | { kind: 'plan'; inputs: CalculatorInputs }
+  /** A shared plan whose guest count is unreadable (`inputs.guests` is NaN): ask for it. */
+  | { kind: 'needs-guests'; inputs: CalculatorInputs };
 
 /** Decide what a query string opens. The one place that reads a link. */
 export function readLink(search: string): PageEntry {
   const params = new URLSearchParams(search);
   // utm_*, fbclid, gclid… on their own are not a plan.
   if (!PLAN_PARAMS.some((key) => params.has(key))) return { kind: 'fresh' };
-  return { kind: 'plan', inputs: decode(search) };
+  const inputs = decode(search);
+  return { kind: Number.isNaN(inputs.guests) ? 'needs-guests' : 'plan', inputs };
 }
 
 /** Restore inputs from a query string (with or without leading '?'). */
@@ -125,7 +128,8 @@ export function decode(search: string): CalculatorInputs {
 
   const raw: CalculatorInputs = {
     mode,
-    guests: int(p.get('g'), base.guests),
+    // Unreadable stays NaN: the one value nobody can guess. See 'needs-guests'.
+    guests: p.has('g') ? parseInt(p.get('g')!, 10) : base.guests,
     hours: float(p.get('h'), base.hours),
     preset: presetRaw && VALID_PRESETS.includes(presetRaw) ? presetRaw : base.preset,
     intensity,

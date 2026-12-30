@@ -113,7 +113,7 @@ if (form) {
 
   // ── write inputs → DOM (load / shared-link restore / preset apply) ────────
   function writeForm(s: CalculatorInputs) {
-    guestsEl.value = String(s.guests);
+    guestsEl.value = Number.isNaN(s.guests) ? '' : String(s.guests);
     hoursEl.value = String(s.hours);
     presetEl.value = s.preset;
     setRadio('intensity', s.intensity);
@@ -432,6 +432,7 @@ if (form) {
       dispatch({ type: 'calculated', plan: { inputs, result: calculate(inputs) } });
       syncUrl(inputs); // normalise the URL to the sanitized inputs
     }
+    if (entry.kind === 'needs-guests') dispatch({ type: 'rejected' });
   } catch (err) {
     crash(err);
   }

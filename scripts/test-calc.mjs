@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const testSrc = `
 import assert from 'node:assert';
 import { calculate } from './src/lib/calculator.ts';
-import { decode, encode, normalizeMix, sanitizeInputs } from './src/lib/url.ts';
+import { decode, encode, normalizeMix, readLink, sanitizeInputs } from './src/lib/url.ts';
 import { defaultInputs, inputsForPreset, mixForIntensity, PRESETS } from './src/config/calculator.config.ts';
 import { cocktailsForPreset, usesCitrus } from './src/config/cocktails.config.ts';
 import { renderBreakdown, kegSummary } from './src/lib/render.ts';
@@ -63,8 +63,8 @@ ok(round.guests === base.guests && round.hours === base.hours && round.preset ==
    && round.mix.beer === base.mix.beer && round.mode === base.mode, 'encode→decode round-trips');
 
 // 8. Garbage URL params never break it.
-const junk = decode('?g=abc&h=-5&b=999&w=-1&s=foo&n=999999&e=hacker');
-ok(Number.isFinite(junk.guests) && junk.mix.beer + junk.mix.wine + junk.mix.spirits === 100, 'garbage URL sanitized');
+const junk = decode('?g=80&h=-5&b=999&w=-1&s=foo&n=999999&e=hacker');
+ok(junk.hours === 0 && junk.nonDrinkers === 80 && junk.mix.beer + junk.mix.wine + junk.mix.spirits === 100, 'garbage URL sanitized');
 
 // 9. Quick mode ignores custom mix, uses balanced defaults.
 const q = calculate({ ...defaultInputs(), mode: 'quick', mix: { beer: 100, wine: 0, spirits: 0 } });

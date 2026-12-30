@@ -13,6 +13,7 @@ import {
   affiliateUrl,
 } from '../config/affiliate.config';
 import { PRESETS } from '../config/calculator.config';
+import { SITE_HOST } from '../config/site.config.mjs';
 import { money, num, plural } from './format';
 import type { CalcResult, KegComparison } from './types';
 
@@ -276,7 +277,7 @@ export function renderPrintSheet(r: CalcResult, generatedOn: string): string {
     </div>
 
     <div class="print-footer">
-      <span>howmuchbooze.com</span>
+      <span>${escapeHtml(SITE_HOST)}</span>
       <span>Please drink responsibly.</span>
     </div>
   `;

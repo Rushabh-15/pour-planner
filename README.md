@@ -1,6 +1,7 @@
 # 🍸 How Much Booze
 
-A free, single-purpose **party alcohol calculator** for [howmuchbooze.com](https://howmuchbooze.com).
+A free, single-purpose **party alcohol calculator** , live at
+<https://howmuchbooze.rushabhchiparikar5.workers.dev>.
 Enter your guests, hours and event type, hit **Calculate**, and it turns that into an exact
 **shopping list in real store units** — cases of beer, bottles of wine, handles of spirits,
 mixers, ice, cups and non-alcoholic drinks.
@@ -51,6 +52,7 @@ src/
 ├── config/
 │   ├── calculator.config.ts   # ⭐ SINGLE source of truth: every tunable number
 │   ├── cocktails.config.ts    #    event → 5 signature-cocktail suggestions
+│   ├── site.config.mjs        #    the site's address, in one place
 │   ├── content.ts             #    page meta, hero copy, the guide + FAQ (also feeds JSON-LD)
 │   ├── contact.config.ts      #    contact email + optional (off-by-default) contact form
 │   ├── analytics.config.ts    #    Google Analytics ID + what it may see in an address

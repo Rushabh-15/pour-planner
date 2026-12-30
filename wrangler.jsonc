@@ -1,9 +1,10 @@
 {
-  // Cloudflare Workers Static Assets config for howmuchbooze.com.
+  // Cloudflare Workers Static Assets config.
   // Astro builds flat HTML to ./dist; this Worker serves it directly — no SSR,
   // no Worker code, no adapter. On the Workers free plan, static-asset requests
   // are unmetered, so this stays free (matches the project's static constraint).
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Also the first part of the workers.dev address in src/config/site.config.mjs.
   "name": "howmuchbooze",
   "compatibility_date": "2026-06-20",
   "assets": {

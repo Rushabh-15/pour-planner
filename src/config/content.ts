@@ -13,10 +13,11 @@
  * how much alcohol for 50 / 100 guests.
  */
 
+import { SITE_URL } from './site.config.mjs';
+
 export const SITE = {
   name: 'How Much Booze',
-  domain: 'howmuchbooze.com',
-  url: 'https://howmuchbooze.com',
+  url: SITE_URL,
   tagline: 'The free party alcohol calculator that builds your shopping list.',
   description:
     'Free party & wedding alcohol calculator. Enter guests and hours, get an exact ' +

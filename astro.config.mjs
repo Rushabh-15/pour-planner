@@ -2,8 +2,7 @@
 import { defineConfig } from 'astro/config';
 import sitemap, { ChangeFreqEnum } from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
-
-const SITE = 'https://howmuchbooze.com';
+import { SITE_URL } from './src/config/site.config.mjs';
 
 // Error pages are noindex and must never reach crawlers, so keep them out of the
 // generated sitemap. (Astro builds both to flat files: /404.html and /500.html.)
@@ -12,7 +11,7 @@ const SITEMAP_EXCLUDE = ['/404', '/500', '/error'];
 // https://astro.build/config
 export default defineConfig({
   // Canonical origin — used for sitemap, canonical links, OG/Twitter URLs.
-  site: SITE,
+  site: SITE_URL,
   integrations: [
     sitemap({
       // Drop the noindex error routes; normalise so /500, /500/ and /404.html all match.
@@ -26,7 +25,7 @@ export default defineConfig({
       // and priority are advisory; Google ignores them, but other crawlers read them.
       serialize(item) {
         item.changefreq = ChangeFreqEnum.MONTHLY;
-        item.priority = item.url === `${SITE}/` ? 1.0 : 0.7;
+        item.priority = item.url === `${SITE_URL}/` ? 1.0 : 0.7;
         return item;
       },
     }),

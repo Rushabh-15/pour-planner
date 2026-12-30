@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { Window } from 'happy-dom';
+import { SITE_URL } from '../src/config/site.config.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const readPage = (page) => readFileSync(join(root, 'dist', page), 'utf-8');
@@ -67,7 +68,7 @@ function tools(window) {
 
 // ════════════════════════ A. Fresh visit (no URL params) ════════════════════════
 {
-  const window = mount('https://howmuchbooze.com/');
+  const window = mount(`${SITE_URL}/`);
   const document = window.document;
   const $ = (id) => document.getElementById(id);
   const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true }));
@@ -164,7 +165,7 @@ function tools(window) {
 
 // ═══════════════ B. Shared link (URL params) restores inputs AND shows result ═══════════════
 {
-  const window = mount('https://howmuchbooze.com/?g=80&h=4&e=birthday&m=c&i=m&b=50&w=30&s=20&n=0&c=0');
+  const window = mount(`${SITE_URL}/?g=80&h=4&e=birthday&m=c&i=m&b=50&w=30&s=20&n=0&c=0`);
   const document = window.document;
   const $ = (id) => document.getElementById(id);
 
@@ -190,7 +191,7 @@ function tools(window) {
 
 // ═══════════════ D. Calculate lifecycle: every state the user can reach ═══════════════
 {
-  const window = mount('https://howmuchbooze.com/');
+  const window = mount(`${SITE_URL}/`);
   const document = window.document;
   const $ = (id) => document.getElementById(id);
   const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true }));
@@ -233,7 +234,7 @@ function tools(window) {
 // ═══════════════ E. Unreadable numbers are rejected, never calculated as NaN ═══════════════
 {
   console.log('Unreadable numbers:');
-  const window = mount('https://howmuchbooze.com/');
+  const window = mount(`${SITE_URL}/`);
   const { $, set, calc, root, query } = tools(window);
 
   set('guests', '');
@@ -266,7 +267,7 @@ function tools(window) {
 // ═══════════════ F. Clearing Guests keeps the non-drinkers count ═══════════════
 {
   console.log('Clearing Guests:');
-  const window = mount('https://howmuchbooze.com/');
+  const window = mount(`${SITE_URL}/`);
   const { $, commit, calc, query } = tools(window);
   commit('nonDrinkers', '10');
   commit('guests', '');
@@ -284,7 +285,7 @@ function tools(window) {
 // ═══════════════ G. The input error clears as soon as the input is valid ═══════════════
 {
   console.log('Clearing the error:');
-  const window = mount('https://howmuchbooze.com/');
+  const window = mount(`${SITE_URL}/`);
   const { $, set, calc, root } = tools(window);
   set('guests', '0');
   set('hours', '');
@@ -305,7 +306,7 @@ function tools(window) {
 // ═══════════════ H. The crash panel clears on the next successful calculation ═══════════════
 {
   console.log('Crash panel:');
-  const window = mount('https://howmuchbooze.com/');
+  const window = mount(`${SITE_URL}/`);
   const { $, set, calc, root } = tools(window);
   const realError = window.console.error;
   window.console.error = () => {};
@@ -329,20 +330,20 @@ function tools(window) {
 // ═══════════════ I. Page entry: what the query string opens ═══════════════
 {
   console.log('Page entry:');
-  const window = mount('https://howmuchbooze.com/?m=c&g=0&h=4&e=bbq&i=m&b=70&w=15&s=15&n=0&c=0');
+  const window = mount(`${SITE_URL}/?m=c&g=0&h=4&e=bbq&i=m&b=70&w=15&s=15&n=0&c=0`);
   const { $, root } = tools(window);
   ok(root.state === 'empty' && $('preset').value === 'bbq', 'a 0-guest link fills the form but shows no result');
   await window.happyDOM?.close?.();
 }
 for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=abc']) {
-  const window = mount(`https://howmuchbooze.com/?${q}`);
+  const window = mount(`${SITE_URL}/?${q}`);
   const { root, query } = tools(window);
   ok(root.state === 'empty', `?${q} opens the normal empty form`);
   ok(query() === `?${q}`, `?${q} is left in the address bar`);
   await window.happyDOM?.close?.();
 }
 {
-  const window = mount('https://howmuchbooze.com/wedding-alcohol-calculator/?utm_source=x', 'wedding-alcohol-calculator/index.html');
+  const window = mount(`${SITE_URL}/wedding-alcohol-calculator/?utm_source=x`, 'wedding-alcohol-calculator/index.html');
   const { $, root } = tools(window);
   ok(root.state === 'empty' && $('preset').value === 'wedding' && $('hours').value === '5',
      'a tracking link to the wedding page keeps the Wedding preset');
@@ -352,7 +353,7 @@ for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=
 // ═══════════════ J. A link with an unreadable guest count asks for it ═══════════════
 {
   console.log('Unreadable guests in a link:');
-  const window = mount('https://howmuchbooze.com/?m=c&g=NaN&h=6&e=bbq&i=m&b=70&w=15&s=15&n=7&c=0');
+  const window = mount(`${SITE_URL}/?m=c&g=NaN&h=6&e=bbq&i=m&b=70&w=15&s=15&n=7&c=0`);
   const { $, commit, calc, root, query } = tools(window);
   ok(root.state === 'rejected' && $('results').hidden, 'g=NaN → no result, asks for guests');
   ok($('calc-status').dataset.kind === 'error' && !$('calc-status').hidden, 'g=NaN → the message is visible');
@@ -367,13 +368,13 @@ for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=
 
 {
   console.log('Link notes:');
-  const window = mount('https://howmuchbooze.com/?m=c&g=20&h=4&e=bbq&i=zzz&b=70&w=15&s=15&n=500&c=0&utm_source=x');
+  const window = mount(`${SITE_URL}/?m=c&g=20&h=4&e=bbq&i=zzz&b=70&w=15&s=15&n=500&c=0&utm_source=x`);
   const { root } = tools(window);
   const notes = JSON.parse(root.linkNotes);
   ok(notes.ignored[0] === 'utm_source' && notes.defaulted[0] === 'i' && notes.clamped[0] === 'n',
      'data-link-notes lists what was ignored, defaulted and clamped');
   await window.happyDOM?.close?.();
-  const plain = mount('https://howmuchbooze.com/');
+  const plain = mount(`${SITE_URL}/`);
   ok(!('linkNotes' in tools(plain).root), 'no attribute when there is nothing to report');
   await plain.happyDOM?.close?.();
 }
@@ -390,7 +391,7 @@ for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=
 // ═══════════════ L. Share: every way an attempt can end ═══════════════
 /** Mount with a result on screen and controllable share / clipboard APIs. */
 function mountForSharing({ share, clipboardWorks = true }) {
-  const window = mount('https://howmuchbooze.com/?m=c&g=80&h=4&e=birthday&i=m&b=45&w=30&s=25&n=0&c=0');
+  const window = mount(`${SITE_URL}/?m=c&g=80&h=4&e=birthday&i=m&b=45&w=30&s=25&n=0&c=0`);
   const log = { copied: [], shares: 0 };
   const define = (name, value) => Object.defineProperty(window.navigator, name, { configurable: true, value });
   define('clipboard', { writeText: async (t) => { if (!clipboardWorks) throw new Error('blocked'); log.copied.push(t); } });
@@ -468,7 +469,7 @@ function mountForSharing({ share, clipboardWorks = true }) {
 // ═══════════════ M. Typing 0 guests is the same mistake as leaving it blank ═══════════════
 {
   console.log('Zero guests:');
-  const window = mount('https://howmuchbooze.com/');
+  const window = mount(`${SITE_URL}/`);
   const { $, commit, calc, root, query } = tools(window);
   commit('nonDrinkers', '10');
   commit('guests', '0');
@@ -484,7 +485,7 @@ function mountForSharing({ share, clipboardWorks = true }) {
 // ═══════════════ N. Exponents: 1e3 is a valid thing to type in a number field ═══════════════
 {
   console.log('Exponents:');
-  const window = mount('https://howmuchbooze.com/');
+  const window = mount(`${SITE_URL}/`);
   const { $, commit, calc, query } = tools(window);
   commit('guests', '1e3');
   commit('nonDrinkers', '1.5e2');
@@ -505,6 +506,21 @@ function mountForSharing({ share, clipboardWorks = true }) {
   ok(text.includes('Google Analytics') && text.includes(`_ga_${gaId.slice(2)}`), 'the privacy page names Google Analytics and its cookies');
   const all = ['index.html', 'about/index.html', 'privacy/index.html'].map(readPage).join(' ');
   ok(!/no cookies|no tracking|not currently use any analytics|inputs stay in your browser|never transmitted/i.test(all), 'and the old untrue claims are gone');
+}
+
+// ═══════════════ P. Every absolute address comes from SITE_URL ═══════════════
+{
+  console.log('Site address:');
+  const pages = ['index.html', 'wedding-alcohol-calculator/index.html', 'about/index.html', 'privacy/index.html', 'terms/index.html', 'contact/index.html'];
+  const attr = (page, pattern) => readPage(page).match(pattern)?.[1];
+  ok(pages.every((p) => attr(p, /<link rel="canonical" href="([^"]+)"/) === `${SITE_URL}/${p.replace('index.html', '')}`), 'canonical links');
+  ok(pages.every((p) => attr(p, /property="og:url" content="([^"]+)"/)?.startsWith(`${SITE_URL}/`)
+    && attr(p, /property="og:image" content="([^"]+)"/) === `${SITE_URL}/og.png`
+    && attr(p, /name="twitter:image" content="([^"]+)"/) === `${SITE_URL}/og.png`), 'social tags');
+  ok(readPage('sitemap-0.xml').match(/<loc>[^<]+/g).every((l) => l.startsWith(`<loc>${SITE_URL}/`)), 'sitemap');
+  ok(readPage('robots.txt').includes(`Sitemap: ${SITE_URL}/sitemap-index.xml`), 'robots.txt');
+  const others = [...pages.map(readPage).join(' ').matchAll(/howmuchbooze\.(?!rushabhchiparikar5\.workers\.dev)[a-z]+/g)];
+  ok(others.length === 0, 'no other address for the site appears on any page');
 }
 
 console.log(`\n${pass} interaction checks passed.`);

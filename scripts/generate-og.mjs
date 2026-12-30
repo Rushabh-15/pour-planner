@@ -53,7 +53,7 @@ const ogSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"
   <text x="80" y="512" font-family="'Inter','Helvetica Neue',Arial,sans-serif" font-size="27" font-weight="500" letter-spacing="2" fill="#888888">BEER · WINE · SPIRITS · MIXERS · ICE · CUPS</text>
 
   <g transform="translate(80,548) scale(2.0)">${glass('#171717', 2.2)}</g>
-  <text x="155" y="588" font-family="'Inter','Helvetica Neue',Arial,sans-serif" font-size="30" font-weight="700" fill="#171717">howmuchbooze.com</text>
+  <text x="155" y="588" font-family="'Inter','Helvetica Neue',Arial,sans-serif" font-size="30" font-weight="700" fill="#171717">How Much Booze</text>
 </svg>`;
 
 const touchSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">

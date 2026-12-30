@@ -1,6 +1,7 @@
 /** Builds the plain-text shopping list used by the Copy button. */
 
 import { money, num, plural } from './format';
+import { SITE_HOST } from '../config/site.config.mjs';
 import { PRESETS } from '../config/calculator.config';
 import { kegSummary } from './render';
 import type { CalcResult } from './types';
@@ -42,7 +43,7 @@ export function toPlainText(r: CalcResult): string {
 
   lines.push(`Estimated cost: ${money(r.estCostLow)}–${money(r.estCostHigh)} (rough estimate)`);
   lines.push('');
-  lines.push('Calculated at howmuchbooze.com');
+  lines.push(`Calculated at ${SITE_HOST}`);
 
   return lines.join('\n');
 }

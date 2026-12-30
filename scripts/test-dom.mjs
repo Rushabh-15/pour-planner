@@ -325,4 +325,13 @@ function tools(window) {
   await window.happyDOM?.close?.();
 }
 
+// ═══════════════ I. Page entry: what the query string opens ═══════════════
+{
+  console.log('Page entry:');
+  const window = mount('https://howmuchbooze.com/?m=c&g=0&h=4&e=bbq&i=m&b=70&w=15&s=15&n=0&c=0');
+  const { $, root } = tools(window);
+  ok(root.state === 'empty' && $('preset').value === 'bbq', 'a 0-guest link fills the form but shows no result');
+  await window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

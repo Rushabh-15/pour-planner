@@ -23,7 +23,7 @@
 import { EMPTY, missingEssential, planOf, transition, viewOf } from '../lib/calc-state';
 import type { CalcEvent, CalcState, Plan } from '../lib/calc-state';
 import { calculate } from '../lib/calculator';
-import { decode, encode, sanitizeInputs } from '../lib/url';
+import { encode, readLink, sanitizeInputs } from '../lib/url';
 import {
   renderShoppingList,
   renderBreakdown,
@@ -411,35 +411,26 @@ if (form) {
   });
 
   // ── init ─────────────────────────────────────────────────────────────────
-  // A shared link (query string) restores its inputs AND shows their result.
-  // A fresh visit seeds the form with the page's default event but shows the
-  // empty state — nothing is calculated until the user asks. A throw here (e.g.
-  // a malformed shared link) falls back to the friendly inline error panel.
+  // A shared link restores its inputs AND shows their result. A fresh visit
+  // seeds the form with the page's default event but shows the empty state —
+  // nothing is calculated until the user asks. A throw here falls back to the
+  // friendly inline error panel.
   try {
-    const search = window.location.search;
+    const entry = readLink(window.location.search);
     const pageDefault = form.dataset.defaultPreset as Exclude<PresetId, 'custom'> | undefined;
+    const inputs =
+      entry.kind === 'fresh' ? sanitizeInputs(inputsForPreset(pageDefault)) : entry.inputs;
 
-    if (search && search !== '?') {
-      const restored = decode(search);
-      writeForm(restored);
-      setPresetBlurb();
-      applySigVisibility();
-      refreshSuggestions();
-      const result = calculate(restored);
-      if (result.empty) {
-        // A degenerate shared link (e.g. 0 guests) — show the empty state.
-        render(EMPTY);
-      } else {
-        dispatch({ type: 'calculated', plan: { inputs: restored, result } });
-        syncUrl(restored); // normalise the URL to the sanitized inputs
-      }
-    } else {
-      const seeded = sanitizeInputs(inputsForPreset(pageDefault));
-      writeForm(seeded);
-      setPresetBlurb();
-      applySigVisibility();
-      refreshSuggestions();
-      render(EMPTY);
+    writeForm(inputs);
+    setPresetBlurb();
+    applySigVisibility();
+    refreshSuggestions();
+    render(EMPTY);
+
+    // A degenerate link (e.g. 0 guests) fills the form but has no result to show.
+    if (entry.kind === 'plan' && !missingEssential(inputs)) {
+      dispatch({ type: 'calculated', plan: { inputs, result: calculate(inputs) } });
+      syncUrl(inputs); // normalise the URL to the sanitized inputs
     }
   } catch (err) {
     crash(err);

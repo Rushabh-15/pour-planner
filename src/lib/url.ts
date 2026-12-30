@@ -94,6 +94,19 @@ export function encode(inputs: CalculatorInputs): string {
   return p.toString();
 }
 
+/** What the page was opened with. */
+export type PageEntry =
+  /** Nothing to restore: show this page's own default form. */
+  | { kind: 'fresh' }
+  /** A shared plan: restore its inputs and show its result. */
+  | { kind: 'plan'; inputs: CalculatorInputs };
+
+/** Decide what a query string opens. The one place that reads a link. */
+export function readLink(search: string): PageEntry {
+  if (!search || search === '?') return { kind: 'fresh' };
+  return { kind: 'plan', inputs: decode(search) };
+}
+
 /** Restore inputs from a query string (with or without leading '?'). */
 export function decode(search: string): CalculatorInputs {
   const base = defaultInputs();

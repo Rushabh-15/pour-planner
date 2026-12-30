@@ -5,7 +5,7 @@
   // are unmetered, so this stays free (matches the project's static constraint).
   "$schema": "node_modules/wrangler/config-schema.json",
   // Also the first part of the workers.dev address in src/config/site.config.mjs.
-  "name": "howmuchbooze",
+  "name": "pour-planner",
   "compatibility_date": "2026-06-20",
   "assets": {
     "directory": "./dist",

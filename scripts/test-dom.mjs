@@ -520,7 +520,8 @@ function mountForSharing({ share, clipboardWorks = true }) {
     && attr(p, /name="twitter:image" content="([^"]+)"/) === `${SITE_URL}/og.png`), 'social tags');
   ok(readPage('sitemap-0.xml').match(/<loc>[^<]+/g).every((l) => l.startsWith(`<loc>${SITE_URL}/`)), 'sitemap');
   ok(readPage('robots.txt').includes(`Sitemap: ${SITE_URL}/sitemap-index.xml`), 'robots.txt');
-  const others = [...pages.map(readPage).join(' ').matchAll(/howmuchbooze\.(?!rushabhchiparikar5\.workers\.dev)[a-z]+/g)];
+  ok(SITE_URL === `https://${readFileSync(join(root, 'wrangler.jsonc'), 'utf-8').match(/"name": "([^"]+)"/)[1]}.rushabhchiparikar5.workers.dev`, 'the address matches the Cloudflare project name');
+  const others = pages.map(readPage).join(' ').match(/[\w.-]+\.workers\.dev/g).filter((host) => host !== new URL(SITE_URL).host);
   ok(others.length === 0, 'no other address for the site appears on any page');
 }
 
@@ -564,8 +565,7 @@ function mountForSharing({ share, clipboardWorks = true }) {
   await wait(20);
   ok(copied.startsWith('Pour Planner — Shopping List') && shared.title === 'Pour Planner', 'copied list and share sheet');
   ok(window.document.querySelector('.print-brand')?.textContent === 'Pour Planner', 'printed list');
-  // The site address is checked on its own above.
-  const old = pages.concat(bundled).map((p) => p.replaceAll(new URL(SITE_URL).host, '')).join(' ').match(/.{0,30}booze.{0,20}/gi);
+  const old = pages.concat(bundled).join(' ').match(/.{0,30}booze.{0,20}/gi);
   ok(!old, `the old name is gone from every page and the script${old ? `: ${old[0]}` : ''}`);
 }
 

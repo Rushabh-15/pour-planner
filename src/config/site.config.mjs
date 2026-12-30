@@ -12,7 +12,7 @@
 export const SITE_NAME = 'Pour Planner';
 
 /** Origin only: https, no trailing slash. */
-export const SITE_URL = 'https://howmuchbooze.rushabhchiparikar5.workers.dev';
+export const SITE_URL = 'https://pour-planner.rushabhchiparikar5.workers.dev';
 
 /** The same address without https://, as printed and copied lists show it. */
 export const SITE_HOST = new URL(SITE_URL).host;

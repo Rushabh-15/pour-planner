@@ -280,4 +280,25 @@ function tools(window) {
   await window.happyDOM?.close?.();
 }
 
+// ═══════════════ G. The input error clears as soon as the input is valid ═══════════════
+{
+  console.log('Clearing the error:');
+  const window = mount('https://howmuchbooze.com/');
+  const { $, set, calc, root } = tools(window);
+  set('guests', '0');
+  set('hours', '');
+  calc();
+  set('guests', '50');
+  ok(root.state === 'rejected', 'still missing hours → error stays');
+  set('hours', '4');
+  ok(root.state === 'empty' && $('calc-status').hidden, 'valid again, no earlier result → error clears');
+  calc();
+  set('guests', '0');
+  calc();
+  set('guests', '60');
+  ok(root.state === 'stale' && $('calc-status').dataset.kind === 'stale', 'valid again, earlier result → back to the recalculate cue');
+  ok($('calc-btn-label').textContent === 'Recalculate', 'and the button still says Recalculate');
+  await window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

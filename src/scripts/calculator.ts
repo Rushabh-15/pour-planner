@@ -265,7 +265,8 @@ if (form) {
   }
 
   // ── live UI side-effects (NEVER calculate) ───────────────────────────────
-  const markEdited = () => dispatch({ type: 'edited' });
+  const markEdited = () =>
+    dispatch({ type: 'edited', valid: missingEssential(readForm()) === null });
 
   // Numbers: mark stale on input; re-clamp the display on blur.
   function resyncNumbers() {

@@ -144,9 +144,13 @@ for (const from of ['empty', 'shown', 'stale', 'rejected']) {
     ok(after.status === type && planOf(after) === planOf(S[from]), from + ' + ' + type + ' → ' + type + ', plan kept');
   }
 }
-ok(go('empty', { type: 'edited' }) === EMPTY, 'empty + edited → no change');
-ok(go('shown', { type: 'edited' }).status === 'stale', 'shown + edited → stale');
-ok(go('stale', { type: 'edited' }) === S.stale, 'stale + edited → no change');
+ok(go('empty', { type: 'edited', valid: true }) === EMPTY, 'empty + edited → no change');
+ok(go('shown', { type: 'edited', valid: true }).status === 'stale', 'shown + edited → stale');
+ok(go('stale', { type: 'edited', valid: true }) === S.stale, 'stale + edited → no change');
+
+ok(go('rejected', { type: 'edited', valid: false }) === S.rejected, 'rejected + edited, still invalid → no change');
+ok(go('rejected', { type: 'edited', valid: true }).status === 'stale', 'rejected + edited, now valid → stale');
+ok(transition({ status: 'rejected', previous: null }, { type: 'edited', valid: true }) === EMPTY, 'same with no earlier plan → empty');
 
 // 19. Each state has exactly one look.
 const look = (st) => { const v = viewOf(st); return [v.result, v.button, v.cue && v.cue.kind, v.crashed].join(' '); };

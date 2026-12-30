@@ -4,6 +4,7 @@
  *
  *   empty ──calculated──▶ shown ──edited──▶ stale ──calculated──▶ shown
  *   any ──rejected──▶ rejected        (keeps the earlier plan, if there was one)
+ *   rejected ──edited, now valid──▶ stale, or empty without an earlier plan
  *   any ──crashed───▶ crashed         (keeps the earlier plan, if there was one)
  *
  * The island (src/scripts/calculator.ts) sends events through transition() and
@@ -31,7 +32,8 @@ export type CalcState =
   | { status: 'crashed'; previous: Plan | null };
 
 export type CalcEvent =
-  | { type: 'edited' }
+  /** `valid`: the form could be calculated as it now stands. */
+  | { type: 'edited'; valid: boolean }
   | { type: 'calculated'; plan: Plan }
   | { type: 'rejected' }
   | { type: 'crashed' };
@@ -64,7 +66,11 @@ export function planOf(state: CalcState): Plan | null {
 export function transition(state: CalcState, event: CalcEvent): CalcState {
   switch (event.type) {
     case 'edited':
-      return state.status === 'shown' ? { status: 'stale', plan: state.plan } : state;
+      if (state.status === 'shown') return { status: 'stale', plan: state.plan };
+      if (state.status === 'rejected' && event.valid) {
+        return state.previous ? { status: 'stale', plan: state.previous } : EMPTY;
+      }
+      return state;
     case 'calculated':
       return state.status === 'crashed'
         ? { status: 'crashed', previous: event.plan }

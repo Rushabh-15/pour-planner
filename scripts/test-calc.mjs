@@ -172,6 +172,17 @@ for (const key of ['constructor', 'toString', '__proto__']) {
   ok(!/NaN|undefined/.test(calculate(r).formula + encode(r)), key + ' never reaches the formula or the URL');
 }
 
+// 21. readLink reports every parameter it could not use as given.
+const notes = (q) => JSON.stringify(readLink(q).notes);
+const clean = encode({ ...defaultInputs(), signatureCocktail: true, signatureName: 'Paloma' });
+ok(notes(clean) === '{"ignored":[],"defaulted":[],"clamped":[],"needed":[]}', 'a link this app wrote needs no notes');
+ok(notes('?utm_source=x') === '{"ignored":["utm_source"],"defaulted":[],"clamped":[],"needed":[]}', 'tracking tags are ignored');
+const messy = readLink('?g=20&h=99&i=zzz&b=80&w=80&s=80&n=500&c=1&e=bbq&foo=1').notes;
+ok(messy.ignored.join() === 'foo', 'unknown parameter → ignored');
+ok(messy.defaulted.join() === 'm,i,sn', 'missing or unreadable → defaulted (got ' + messy.defaulted + ')');
+ok(messy.clamped.join() === 'h,b,w,s,n', 'out of range → clamped (got ' + messy.clamped + ')');
+ok(readLink('?g=NaN').notes.needed.join() === 'g', 'unreadable guests → needed');
+
 console.log('\\n' + pass + ' checks passed.');
 `;
 

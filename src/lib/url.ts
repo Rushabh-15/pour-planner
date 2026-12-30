@@ -97,23 +97,60 @@ export function encode(inputs: CalculatorInputs): string {
 
 /** Every query parameter encode() can write. */
 const PLAN_PARAMS = ['m', 'g', 'h', 'e', 'i', 'b', 'w', 's', 'n', 'c', 'sn'] as const;
+const NUMBER_PARAMS: ReadonlySet<string> = new Set(['g', 'h', 'b', 'w', 's', 'n']);
+
+type PlanParam = (typeof PLAN_PARAMS)[number];
+
+/** Parameters that could not be used as given (by their name in the URL). */
+export interface LinkNotes {
+  /** Not part of a plan, so not used at all. */
+  ignored: string[];
+  /** Missing or unreadable, so a default was used. */
+  defaulted: PlanParam[];
+  /** Readable but adjusted to fit the allowed range. */
+  clamped: PlanParam[];
+  /** Unreadable with no safe default: the user has to fill it in. */
+  needed: PlanParam[];
+}
 
 /** What the page was opened with. */
 export type PageEntry =
   /** Nothing to restore: show this page's own default form. */
-  | { kind: 'fresh' }
+  | { kind: 'fresh'; notes: LinkNotes }
   /** A shared plan: restore its inputs and show its result. */
-  | { kind: 'plan'; inputs: CalculatorInputs }
+  | { kind: 'plan'; inputs: CalculatorInputs; notes: LinkNotes }
   /** A shared plan whose guest count is unreadable (`inputs.guests` is NaN): ask for it. */
-  | { kind: 'needs-guests'; inputs: CalculatorInputs };
+  | { kind: 'needs-guests'; inputs: CalculatorInputs; notes: LinkNotes };
 
 /** Decide what a query string opens. The one place that reads a link. */
 export function readLink(search: string): PageEntry {
-  const params = new URLSearchParams(search);
+  const p = new URLSearchParams(search);
+  const notes: LinkNotes = {
+    ignored: [...new Set(p.keys())].filter((key) => !PLAN_PARAMS.includes(key as PlanParam)),
+    defaulted: [],
+    clamped: [],
+    needed: [],
+  };
   // utm_*, fbclid, gclid… on their own are not a plan.
-  if (!PLAN_PARAMS.some((key) => params.has(key))) return { kind: 'fresh' };
+  if (!PLAN_PARAMS.some((key) => p.has(key))) return { kind: 'fresh', notes };
+
   const inputs = decode(search);
-  return { kind: Number.isNaN(inputs.guests) ? 'needs-guests' : 'plan', inputs };
+  const written = new URLSearchParams(encode(inputs)); // what was actually used
+  for (const key of PLAN_PARAMS) {
+    const given = p.get(key);
+    const used = written.get(key);
+    if (key === 'g' && Number.isNaN(inputs.guests)) notes.needed.push(key);
+    else if (key === 'sn') {
+      if (!inputs.signatureCocktail) continue; // the name isn't used
+      if (given === null) notes.defaulted.push(key);
+      else if (given !== used) notes.clamped.push(key);
+    } else if (given === null) notes.defaulted.push(key);
+    else if (NUMBER_PARAMS.has(key)) {
+      if (Number.isNaN(parseFloat(given))) notes.defaulted.push(key);
+      else if (Number(given) !== Number(used)) notes.clamped.push(key);
+    } else if (given !== used) notes.defaulted.push(key);
+  }
+  return { kind: Number.isNaN(inputs.guests) ? 'needs-guests' : 'plan', inputs, notes };
 }
 
 /** Restore inputs from a query string (with or without leading '?'). */

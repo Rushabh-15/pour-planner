@@ -365,4 +365,17 @@ for (const q of ['utm_source=newsletter&utm_medium=email', 'fbclid=abc', 'gclid=
   await window.happyDOM?.close?.();
 }
 
+{
+  console.log('Link notes:');
+  const window = mount('https://howmuchbooze.com/?m=c&g=20&h=4&e=bbq&i=zzz&b=70&w=15&s=15&n=500&c=0&utm_source=x');
+  const { root } = tools(window);
+  const notes = JSON.parse(root.linkNotes);
+  ok(notes.ignored[0] === 'utm_source' && notes.defaulted[0] === 'i' && notes.clamped[0] === 'n',
+     'data-link-notes lists what was ignored, defaulted and clamped');
+  await window.happyDOM?.close?.();
+  const plain = mount('https://howmuchbooze.com/');
+  ok(!('linkNotes' in tools(plain).root), 'no attribute when there is nothing to report');
+  await plain.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

@@ -28,6 +28,8 @@ const N = LIMITS.nonDrinkers;
 <!--
   data-state / data-result mirror the lifecycle in src/lib/calc-state.ts so agents
   and tests can read it. "loading" means the script hasn't taken over yet.
+  data-link-notes (JSON, see LinkNotes in src/lib/url.ts) appears when a link had
+  parameters that were ignored, defaulted, clamped or still needed.
 -->
 <section id="calculator" class="scroll-mt-20" data-state="loading" data-result="none">
   <div class="no-print mx-auto max-w-2xl px-4 sm:px-6">

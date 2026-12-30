@@ -421,6 +421,11 @@ if (form) {
     const inputs =
       entry.kind === 'fresh' ? sanitizeInputs(inputsForPreset(pageDefault)) : entry.inputs;
 
+    // Tell agents and tests which link parameters weren't used as given.
+    if (Object.values(entry.notes).some((params) => params.length > 0)) {
+      rootEl.dataset.linkNotes = JSON.stringify(entry.notes);
+    }
+
     writeForm(inputs);
     setPresetBlurb();
     applySigVisibility();

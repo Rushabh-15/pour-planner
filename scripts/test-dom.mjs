@@ -465,4 +465,20 @@ function mountForSharing({ share, clipboardWorks = true }) {
   await window.happyDOM?.close?.();
 }
 
+// ═══════════════ M. Typing 0 guests is the same mistake as leaving it blank ═══════════════
+{
+  console.log('Zero guests:');
+  const window = mount('https://howmuchbooze.com/');
+  const { $, commit, calc, root, query } = tools(window);
+  commit('nonDrinkers', '10');
+  commit('guests', '0');
+  ok($('nonDrinkers').value === '10', 'typing 0 guests keeps the non-drinkers count');
+  calc();
+  ok(root.state === 'rejected' && $('nonDrinkers').value === '10', 'Calculate shows the error and still keeps it');
+  commit('guests', '50');
+  calc();
+  ok(/[?&]g=50&/.test(query()) && /[?&]n=10\b/.test(query()), 'and it is used once Guests is fixed');
+  await window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

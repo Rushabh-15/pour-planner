@@ -15,12 +15,13 @@
  * The URL, and copy / print / share, all derive from the displayed result. No
  * framework, no storage.
  *
- * The states themselves (empty, shown, stale, rejected, crashed) and the moves
+ * The states themselves (empty, shown, stale, rejected, crashed…) and the moves
  * between them live in src/lib/calc-state.ts. This file only feeds it events and
- * paints the outcome; see dispatch() and render().
+ * paints the outcome; see dispatch() and render(). Until it has started, the inline
+ * script in Calculator.astro looks after the page.
  */
 
-import { EMPTY, missingEssential, planOf, transition, viewOf } from '../lib/calc-state';
+import { LOADING, missingEssential, planOf, transition, viewOf } from '../lib/calc-state';
 import type { CalcEvent, CalcState, Plan } from '../lib/calc-state';
 import { calculate } from '../lib/calculator';
 import { encode, readLink, readNumber, readWhole, sanitizeInputs } from '../lib/url';
@@ -77,7 +78,7 @@ if (form) {
   const mixOut = (id: MixId) => $(`out-${id}`) as HTMLElement;
 
   // ── lifecycle state (see src/lib/calc-state.ts) ───────────────────────────
-  let state: CalcState = EMPTY;
+  let state: CalcState = LOADING;
   let painted: Plan | null = null; // the plan currently in the results DOM
 
   /**
@@ -233,7 +234,6 @@ if (form) {
     dispatch({ type: 'crashed' });
     crashEl.focus();
   }
-  $('calc-error-reload').addEventListener('click', () => location.reload());
 
   function focusResults() {
     // Focus + smooth-scroll are nice-to-haves — guard them so a missing API
@@ -359,12 +359,6 @@ if (form) {
     markEdited();
   });
 
-  // Calculate — the button is type="submit", so this also handles Enter in a field.
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    runCalculate();
-  });
-
   // ── copy / print / share (operate on the displayed result) ───────────────
   let statusTimer = 0;
   function status(msg: string) {
@@ -418,7 +412,7 @@ if (form) {
   // Recorded by the inline script in the form (Calculator.astro). Read it
   // before writeForm() runs, and replay it through the normal listeners after.
   type Field = HTMLInputElement | HTMLSelectElement;
-  function takeEarlyEdits(): () => void {
+  function readEarlyEdits(): () => void {
     const events = (form as HTMLFormElement & { early?: Field[] }).early ?? [];
     // One entry per field, in the order each was last touched.
     const fields = [...new Set([...events].reverse())].reverse();
@@ -427,8 +421,6 @@ if (form) {
       value: el.value,
       checked: el instanceof HTMLInputElement && el.checked,
     }));
-    form!.oninput = null;
-    form!.onsubmit = null;
     return () => {
       for (const { el, value, checked } of edits) {
         if (el.type === 'checkbox' || el.type === 'radio') (el as HTMLInputElement).checked = checked;
@@ -441,29 +433,42 @@ if (form) {
     };
   }
 
-  // ── init ─────────────────────────────────────────────────────────────────
+  // ── start ────────────────────────────────────────────────────────────────
   // A shared link restores its inputs AND shows their result. A fresh visit
   // seeds the form with the page's default event but shows the empty state —
-  // nothing is calculated until the user asks. A throw here falls back to the
-  // friendly inline error panel.
+  // nothing is calculated until the user asks.
+  //
+  // Deliberately not in a try: anything thrown from the top of this file down to
+  // 'started' leaves the page `loading` with the inline handlers still in place,
+  // and the inline script in Calculator.astro turns that into `failed`.
+  const replayEarlyEdits = readEarlyEdits();
+  const entry = readLink(window.location.search);
+  const pageDefault = form.dataset.defaultPreset as Exclude<PresetId, 'custom'> | undefined;
+  const inputs =
+    entry.kind === 'fresh' ? sanitizeInputs(inputsForPreset(pageDefault)) : entry.inputs;
+
+  // Tell agents and tests which link parameters weren't used as given.
+  if (Object.values(entry.notes).some((params) => params.length > 0)) {
+    rootEl.dataset.linkNotes = JSON.stringify(entry.notes);
+  }
+
+  writeForm(inputs);
+  setPresetBlurb();
+  applySigVisibility();
+  refreshSuggestions();
+  dispatch({ type: 'started' });
+
+  // Take over from the inline handlers. The button is type="submit", so this also
+  // handles Enter in a field.
+  form.oninput = null;
+  form.onsubmit = null;
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    runCalculate();
+  });
+
+  // From here on the calculator works, so trouble with this plan is a crash.
   try {
-    const replayEarlyEdits = takeEarlyEdits();
-    const entry = readLink(window.location.search);
-    const pageDefault = form.dataset.defaultPreset as Exclude<PresetId, 'custom'> | undefined;
-    const inputs =
-      entry.kind === 'fresh' ? sanitizeInputs(inputsForPreset(pageDefault)) : entry.inputs;
-
-    // Tell agents and tests which link parameters weren't used as given.
-    if (Object.values(entry.notes).some((params) => params.length > 0)) {
-      rootEl.dataset.linkNotes = JSON.stringify(entry.notes);
-    }
-
-    writeForm(inputs);
-    setPresetBlurb();
-    applySigVisibility();
-    refreshSuggestions();
-    render(EMPTY);
-
     // A degenerate link (e.g. 0 guests) fills the form but has no result to show.
     if (entry.kind === 'plan' && !missingEssential(inputs)) {
       dispatch({ type: 'calculated', plan: { inputs, result: calculate(inputs) } });

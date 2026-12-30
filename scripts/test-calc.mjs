@@ -18,7 +18,7 @@ import { cocktailsForPreset, usesCitrus } from './src/config/cocktails.config.ts
 import { renderBreakdown, kegSummary } from './src/lib/render.ts';
 import { SITE_URL } from './src/config/site.config.mjs';
 import redirect from './redirect/worker.mjs';
-import { EMPTY, planOf, transition, viewOf } from './src/lib/calc-state.ts';
+import { EMPTY, FAILED, LOADING, planOf, transition, viewOf } from './src/lib/calc-state.ts';
 
 let pass = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); console.log('  ✓', msg); pass++; };
@@ -220,6 +220,14 @@ ok(JSON.stringify(readLink(new URL((await visit(planPath))[1]).search)) === JSON
 ok(String(await visit('/')) === '301,' + SITE_URL + '/', 'redirect: home page');
 ok(String(await visit('/?m=q&g=80&h=5&e=wedding&utm_source=news')).endsWith('/?m=q&g=80&h=5&e=wedding&utm_source=news'), 'redirect: old quick links and campaign tags');
 ok(new URL((await visit('//example.com/x'))[1]).origin === SITE_URL, 'redirect: can only ever lead to the new site');
+
+// 23. Before the script has taken over.
+ok(transition(LOADING, { type: 'started' }) === EMPTY, 'loading + started → empty');
+ok(transition(LOADING, { type: 'failed' }) === FAILED, 'loading + failed → failed');
+ok(transition(EMPTY, { type: 'failed' }) === EMPTY && transition(S.shown, { type: 'started' }) === S.shown, 'once started, neither applies');
+ok(['started', 'rejected', 'crashed'].every((type) => transition(FAILED, { type }) === FAILED)
+  && transition(FAILED, { type: 'edited', valid: true }) === FAILED && transition(FAILED, { type: 'calculated', plan: planA }) === FAILED, 'failed is final: only a reload gets out');
+ok([LOADING, FAILED].every((st) => planOf(st) === null && viewOf(st).result === 'none' && viewOf(st).plan === null), 'neither has a plan');
 
 console.log('\\n' + pass + ' checks passed.');
 `;

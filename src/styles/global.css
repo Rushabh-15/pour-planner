@@ -186,6 +186,22 @@
   color: var(--error);
 }
 
+/* ── Calculator before its script has started (states: src/lib/calc-state.ts) ─
+   data-shared: the address holds a plan. Until it is read, or if it never can be,
+   nothing here may show this page's default values as if they were that plan. */
+#calculator:not([data-state="failed"]) .when-failed,
+#calculator[data-state="failed"] .unless-failed,
+#calculator[data-state="failed"] #results-empty,
+#calculator:not([data-shared]) .when-shared,
+#calculator:not([data-shared][data-state="loading"]) .when-opening,
+#calculator[data-shared][data-state="loading"] .unless-opening,
+#calculator[data-shared][data-state="failed"] #customize {
+  display: none;
+}
+#calculator[data-shared][data-state="loading"] #customize {
+  visibility: hidden; /* keeps its space, so the button doesn't jump when the plan opens */
+}
+
 /* ── Range sliders — on-brand, keyboard-operable, visible focus ───────────── */
 @layer base {
   input[type="range"] {

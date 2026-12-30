@@ -106,8 +106,8 @@ export function encode(inputs: CalculatorInputs): string {
   return p.toString();
 }
 
-/** Every query parameter encode() can write. */
-const PLAN_PARAMS = ['m', 'g', 'h', 'e', 'i', 'b', 'w', 's', 'n', 'c', 'sn'] as const;
+/** Every query parameter encode() can write. A link with any of them holds a plan. */
+export const PLAN_PARAMS = ['m', 'g', 'h', 'e', 'i', 'b', 'w', 's', 'n', 'c', 'sn'] as const;
 /** Legacy quick links carry these but never used them. */
 const QUICK_IGNORES: ReadonlySet<string> = new Set(['i', 'b', 'w', 's']);
 const NUMBER_PARAMS: ReadonlySet<string> = new Set(['g', 'h', 'b', 'w', 's', 'n']);

@@ -174,6 +174,67 @@ try {
   await wait(300);
   ok(await page(`return query('g') === '150' && $('out-summary').textContent.includes('150 guests')`), 'Back after recalculating: the address still describes the plan on screen');
 
+
+  console.log('Slow script:');
+  const SHARED = '/' + PLAN;
+  const look = `({ state: root.state, cue: $('calc-status').checkVisibility() ? $('calc-status').innerText : '', panel: $('calc-error').checkVisibility() ? $('calc-error').innerText : '',
+    placeholder: $('results-empty').checkVisibility() ? $('results-empty').innerText : '', form: [$('guests').value, $('hours').value, $('preset').value].join(), customize: $('customize').checkVisibility({ visibilityProperty: true }), focus: document.activeElement.id })`;
+  let seen;
+  await open('/', `calc(); window.seen = ${look}; set('guests', '150')`);
+  seen = await page(`return window.seen`);
+  ok(seen.state === 'loading' && /^Still loading/.test(seen.cue) && !seen.panel, `Calculate says so: "${seen.cue}"`);
+  await until(`root.state === 'shown'`, 'the queued Calculate');
+  ok(await page(`return query('g') === '150' && !$('calc-status').checkVisibility()`), 'the list appears once it arrives, with what was typed after pressing, and the message goes');
+  await open('/', `await new Promise((r) => setTimeout(r, 2300)); window.seen = ${look}`);
+  seen = await page(`return window.seen`);
+  ok(/^Still loading/.test(seen.cue) && seen.form === '40,4,birthday' && !seen.panel, 'left alone it says so after two seconds, and is not called a failure');
+  ok(await page(`return root.state === 'empty' && !$('calc-status').checkVisibility()`), 'and that goes too once the script arrives');
+  await open(SHARED, `window.seen = ${look}; set('hours', '6')`);
+  seen = await page(`return window.seen`);
+  ok(/Opening the shared plan/.test(seen.placeholder) && seen.form === ',,' && !seen.customize, `shared link: no default values, and it says "${seen.placeholder.split('\n')[0]}"`);
+  ok(await page(`return root.state === 'stale' && $('guests').value === '80' && $('hours').value === '6' && $('preset').value === 'bbq' && $('customize').checkVisibility({ visibilityProperty: true })`),
+     'then the plan opens, keeping what was typed meanwhile');
+
+  console.log('Script that never takes over:');
+  await cdp('Network.enable');
+  const block = (urls) => cdp('Network.setBlockedURLs', { urls });
+  /** Runs in every page opened until undo() is called. */
+  const sabotage = async (source) => {
+    const { identifier } = await cdp('Page.addScriptToEvaluateOnNewDocument', { source });
+    return () => cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  };
+  for (const [name, breakIt] of [
+    ['blocked', async () => { await block(['*Calculator*.js']); return () => block([]); }],
+    ['missing', async () => { scriptGate = Promise.resolve(false); return () => { scriptGate = Promise.resolve(); }; }],
+    ['failed import', async () => { await block(['*site.config*.js']); return () => block([]); }],
+    ['error during startup', () => sabotage(`const real = Document.prototype.getElementById; Document.prototype.getElementById = function (id) { return id === 'mix-total' ? null : real.call(this, id); };`)],
+  ]) {
+    const undo = await breakIt();
+    await open('/');
+    seen = await page(`return ${look}`);
+    ok(seen.state === 'failed' && /didn’t load/.test(seen.panel) && !seen.cue && !seen.placeholder, `${name}: says the calculator didn’t load`);
+    seen = await page(`set('guests', '150'); calc(); return ${look}`);
+    ok(seen.focus === 'calc-error' && seen.state === 'failed' && seen.form.startsWith('150,'), `${name}: Calculate leads to that message, and keeps what was typed`);
+    await open(SHARED);
+    seen = await page(`return ${look}`);
+    ok(seen.state === 'failed' && /plan is still in the link/.test(seen.panel) && [',,', '80,4,bbq'].includes(seen.form) && !seen.customize, `${name}: a shared link never shows the default values, and says the plan is still in it`);
+    await undo();
+    await page(`setTimeout(() => $('calc-error-reload').click())`);
+    await until(`root.state === 'shown'`, 'Reload');
+    ok(await page(`return $('out-summary').textContent.includes('80 guests')`), `${name}: Reload opens the plan once the problem is gone`);
+  }
+  await open('/');
+  ok(await page(`return root.state === 'empty' && !$('calc-error').checkVisibility()`), 'a normal visit shows none of this');
+
+  console.log('JavaScript off:');
+  await cdp('Emulation.setScriptExecutionDisabled', { value: true });
+  for (const path of ['/', SHARED]) {
+    await cdp('Page.navigate', { url: server.base + path });
+    await wait(400);
+    ok(await page(`const text = $('calculator').innerText; return /needs JavaScript/.test(text) && !$('calc-form').checkVisibility() && !/will appear here/.test(text)`), `${path.slice(0, 5)}: says the calculator needs it, instead of showing a form that can’t work`);
+  }
+  await cdp('Emulation.setScriptExecutionDisabled', { value: false });
+
   console.log(`\n${ok.passed} browser checks passed.`);
 } catch (err) {
   console.error(err);

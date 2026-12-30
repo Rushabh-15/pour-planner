@@ -52,8 +52,8 @@ npm run dev        # http://localhost:4321
 
 ## Engineering decisions
 
-**The calculator is an explicit state machine.** Every state it can be in (empty, shown, stale,
-rejected, crashed) is one discriminated union with one pure transition function, in
+**The calculator is an explicit state machine.** Every state it can be in (loading, failed, empty,
+shown, stale, rejected, crashed) is one discriminated union with one pure transition function, in
 [`calc-state.ts`](src/lib/calc-state.ts). A result can't be shown without the inputs that produced
 it, because the types don't allow it.
 
@@ -70,8 +70,8 @@ on the live site. `npm run test:analytics` runs Google's real script, captures e
 and lets none through. The cost: engagement time and scrolling aren't measured.
 
 **Clicks before the script loads still count.** The form is server-rendered, so people can use it
-before the JavaScript arrives. A few inline lines remember what they did, and the script picks it
-up.
+before the JavaScript arrives. A small inline script remembers what they did, and the main
+script picks it up. The same inline script says so if the main one is slow or never arrives.
 
 **All the numbers live in one file.** Serving sizes, package sizes, prices and event presets are in
 [`calculator.config.ts`](src/config/calculator.config.ts). The math and the assumptions shown on the

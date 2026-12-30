@@ -31,12 +31,12 @@ export function distFile(url) {
   return { type: TYPES[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) };
 }
 
-/** Serve dist/. `beforeScript()` may return a promise that holds back .js files. */
+/** Serve dist/. `beforeScript()` may hold back .js files with a promise, or lose them by giving false. */
 export async function serveDist(beforeScript = async () => {}) {
   const server = http.createServer(async (req, res) => {
     const file = distFile(req.url);
     if (!file) { res.writeHead(404); res.end(); return; }
-    if (file.type === 'text/javascript') await beforeScript();
+    if (file.type === 'text/javascript' && (await beforeScript()) === false) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-cache' });
     res.end(file.body);
   });

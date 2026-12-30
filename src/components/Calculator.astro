@@ -1,7 +1,9 @@
 ---
 import { inputsForPreset, DEFAULT_PRESET, PRESETS, LIMITS } from '../config/calculator.config';
 import { cocktailsForPreset } from '../config/cocktails.config';
+import { FAILED, LOADING, LOADING_TEXT } from '../lib/calc-state';
 import { renderCocktailSuggestions } from '../lib/render';
+import { PLAN_PARAMS } from '../lib/url';
 import type { PresetId } from '../lib/types';
 
 interface Props {
@@ -27,17 +29,18 @@ const N = LIMITS.nonDrinkers;
 
 <!--
   data-state / data-result mirror the lifecycle in src/lib/calc-state.ts so agents
-  and tests can read it. "loading" means the script hasn't taken over yet.
+  and tests can read it. "loading" means the script hasn't taken over yet, "failed"
+  that it never will. data-shared is present when the address holds a plan.
   data-link-notes (JSON, see LinkNotes in src/lib/url.ts) appears when a link had
   parameters that were ignored, defaulted, clamped or still needed.
 -->
-<section id="calculator" class="scroll-mt-20" data-state="loading" data-result="none">
+<section id="calculator" class="scroll-mt-20" data-state={LOADING.status} data-result="none">
   <div class="no-print mx-auto max-w-2xl px-4 sm:px-6">
     <!--
-      Client-side crash fallback. Server-rendered but hidden; the calculator
-      island reveals it (see src/scripts/calculator.ts → crash) only if init
-      or Calculate throws, so a JS error shows a friendly recovery card instead
-      of a broken UI. role="alert" announces it; tabindex lets us move focus to it.
+      Error card. Server-rendered but hidden. Revealed by the calculator island if
+      Calculate throws (src/scripts/calculator.ts → crash), and by the inline script
+      below if the island never starts. role="alert" announces it; tabindex lets us
+      move focus to it. .when-failed / .unless-failed: see global.css.
     -->
     <div
       id="calc-error"
@@ -47,10 +50,19 @@ const N = LIMITS.nonDrinkers;
       class="mb-6 rounded-xl border border-hairline bg-canvas p-5 shadow-soft sm:p-6"
     >
       <p class="font-mono text-xs uppercase tracking-wide text-error">Calculator error</p>
-      <h2 class="mt-2 text-lg font-semibold tracking-tight text-ink">Something went wrong</h2>
-      <p class="mt-2 text-sm text-body">
-        The calculator hit an unexpected error. Reloading the page usually clears it up.
-      </p>
+      <div class="unless-failed">
+        <h2 class="mt-2 text-lg font-semibold tracking-tight text-ink">Something went wrong</h2>
+        <p class="mt-2 text-sm text-body">
+          The calculator hit an unexpected error. Reloading the page usually clears it up.
+        </p>
+      </div>
+      <div class="when-failed">
+        <h2 class="mt-2 text-lg font-semibold tracking-tight text-ink">The calculator didn’t load</h2>
+        <p class="mt-2 text-sm text-body">
+          Check your connection, then reload the page.
+          <span class="when-shared">The plan is still in the link, so reloading opens it.</span>
+        </p>
+      </div>
       <div class="mt-4 flex flex-wrap gap-3">
         <button
           id="calc-error-reload"
@@ -68,6 +80,17 @@ const N = LIMITS.nonDrinkers;
       </div>
     </div>
 
+    <noscript>
+      <style is:inline>#calc-form, #results-empty { display: none; }</style>
+      <div class="rounded-xl border border-hairline bg-canvas p-6 shadow-soft">
+        <h2 class="text-lg font-semibold tracking-tight text-ink">The calculator needs JavaScript</h2>
+        <p class="mt-2 text-sm text-body">
+          It works out your shopping list in your browser. Turn JavaScript on for this site, then reload
+          the page. If you opened a shared link, the plan is still in it.
+        </p>
+      </div>
+    </noscript>
+
     <!-- ───────────────────────── INPUTS ───────────────────────── -->
     <form
       id="calc-form"
@@ -76,17 +99,53 @@ const N = LIMITS.nonDrinkers;
       novalidate
     >
       <!--
-        Only covers the moment before calculator.ts loads: note which fields were
-        edited and whether Calculate was pressed, and stop the browser submitting
-        the form itself (which would reload the page and lose what was typed). The
-        script replays both, then removes these handlers.
+        In charge until calculator.ts starts, and for good if it never does.
+        - Notes which fields were edited and whether Calculate was pressed, and stops
+          the browser submitting the form itself (which would reload the page and lose
+          what was typed). calculator.ts replays both, then removes these handlers.
+        - Moves data-state from loading to failed. The script tag at the end of this
+          section fires "error" if it or an import can't be fetched, and "load" once it
+          has run, even if it threw. Slow is not failed: until either, we are waiting.
       -->
-      <script is:inline>
-        document.getElementById('calc-form').oninput = function (edit) {
-          (this.early ??= []).push(edit.target);
+      <script is:inline define:vars={{ LOADING: LOADING.status, FAILED: FAILED.status, LOADING_TEXT, PLAN_PARAMS }}>
+        const $ = (id) => document.getElementById(id);
+        const root = $('calculator');
+        const form = $('calc-form');
+        const unsettled = () => root.dataset.state === LOADING;
+
+        for (const key of new URLSearchParams(location.search).keys()) {
+          if (PLAN_PARAMS.includes(key)) root.dataset.shared = '';
+        }
+
+        const showWaiting = () => {
+          if (!unsettled()) return;
+          $('calc-status').hidden = false;
+          $('calc-status').textContent = 'queued' in form.dataset ? LOADING_TEXT.queued : LOADING_TEXT.waiting;
         };
-        document.getElementById('calc-form').onsubmit = function () {
-          this.dataset.queued = '';
+        setTimeout(showWaiting, 2000);
+
+        const showFailed = () => {
+          $('calc-error').focus();
+          $('calc-error').scrollIntoView({ block: 'center' });
+        };
+        const settled = () => {
+          if (!unsettled()) return; // calculator.ts has started
+          root.dataset.state = FAILED;
+          $('calc-status').hidden = true;
+          $('calc-error').hidden = false;
+          if ('queued' in form.dataset) showFailed(); // they are waiting for a list
+        };
+        root.addEventListener('load', settled, true);
+        root.addEventListener('error', settled, true);
+        $('calc-error-reload').onclick = () => location.reload();
+
+        form.oninput = (edit) => {
+          (form.early ??= []).push(edit.target);
+        };
+        form.onsubmit = () => {
+          form.dataset.queued = '';
+          if (unsettled()) showWaiting();
+          else showFailed();
           return false;
         };
       </script>
@@ -123,6 +182,12 @@ const N = LIMITS.nonDrinkers;
         </select>
         <p id="preset-blurb" class="mt-1.5 text-xs text-mute">Sets a sensible duration and mix you can fine-tune.</p>
       </div>
+      <script is:inline>
+        // A shared plan hasn't been read yet: don't let this page's own numbers pass for it.
+        if ('shared' in document.getElementById('calculator').dataset) {
+          for (const id of ['guests', 'hours', 'preset']) document.getElementById(id).value = '';
+        }
+      </script>
 
       <!-- Customize: everything secondary, collapsed by default -->
       <details id="customize" class="group mt-5 border-t border-hairline pt-5">
@@ -239,10 +304,13 @@ const N = LIMITS.nonDrinkers;
         here; opening a shared link swaps straight to the results card below.
       -->
       <div id="results-empty" class="rounded-xl border border-hairline bg-canvas-soft px-6 py-14 text-center">
-        <p class="text-base font-medium text-ink">Your shopping list will appear here</p>
-        <p class="mx-auto mt-1.5 max-w-xs text-sm text-mute">
-          Enter your party details above and hit Calculate to see exactly what to buy.
-        </p>
+        <div class="unless-opening">
+          <p class="text-base font-medium text-ink">Your shopping list will appear here</p>
+          <p class="mx-auto mt-1.5 max-w-xs text-sm text-mute">
+            Enter your party details above and hit Calculate to see exactly what to buy.
+          </p>
+        </div>
+        <p class="when-opening text-base font-medium text-ink">Opening the shared plan…</p>
       </div>
 
       <!-- Results card — populated and revealed by the island after Calculate. -->
@@ -332,6 +400,7 @@ const N = LIMITS.nonDrinkers;
   <div id="print-sheet" class="print-sheet" aria-hidden="true">
     <p class="print-empty">Calculate your shopping list first, then print.</p>
   </div>
-</section>
 
-<script src="../scripts/calculator.ts"></script>
+  <!-- Inside the section on purpose: the inline script above listens here for how it went. -->
+  <script src="../scripts/calculator.ts"></script>
+</section>

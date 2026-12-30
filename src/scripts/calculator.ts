@@ -80,6 +80,13 @@ if (form) {
   let state: CalcState = EMPTY;
   let painted: Plan | null = null; // the plan currently in the results DOM
 
+  /**
+   * The drink mix, exactly. The sliders only move in 5% steps, so a value like 66
+   * can't be read back from them: labels, calculation and URL all use this.
+   * Only setMix() changes it.
+   */
+  let mix: DrinkMix = inputsForPreset().mix;
+
   // ── radios ──────────────────────────────────────────────────────────────
   const getRadio = (name: string): string =>
     (form.querySelector(`input[name="${name}"]:checked`) as HTMLInputElement | null)?.value ?? '';
@@ -101,11 +108,7 @@ if (form) {
       hours: parseFloat(hoursEl.value),
       preset: presetEl.value as PresetId,
       intensity: (getRadio('intensity') || 'moderate') as Intensity,
-      mix: {
-        beer: parseInt(mixSlider('beer').value, 10),
-        wine: parseInt(mixSlider('wine').value, 10),
-        spirits: parseInt(mixSlider('spirits').value, 10),
-      },
+      mix,
       signatureCocktail: sigToggle.checked,
       signatureName: sigNameEl.value,
       nonDrinkers: parseInt(nonDrinkersEl.value, 10) || 0, // blank = none
@@ -121,7 +124,7 @@ if (form) {
     nonDrinkersEl.value = String(s.nonDrinkers);
     sigToggle.checked = s.signatureCocktail;
     sigNameEl.value = s.signatureName;
-    setMixUI(s.mix);
+    setMix(s.mix);
   }
 
   /** Show the clamped numbers. A blank or unreadable field is left as the user has it. */
@@ -131,7 +134,8 @@ if (form) {
     if (nonDrinkersEl.value !== '') nonDrinkersEl.value = String(s.nonDrinkers);
   }
 
-  function setMixUI(mix: DrinkMix) {
+  function setMix(next: DrinkMix) {
+    mix = next;
     let sum = 0;
     for (const id of MIX_IDS) {
       const v = mix[id];
@@ -287,7 +291,7 @@ if (form) {
     if (p) {
       hoursEl.value = String(p.hours);
       setRadio('intensity', p.intensity);
-      setMixUI(mixForIntensity(p.mix, p.intensity));
+      setMix(mixForIntensity(p.mix, p.intensity));
       sigToggle.checked = p.signatureCocktail;
       applySigVisibility();
     }
@@ -300,7 +304,7 @@ if (form) {
   for (const el of form.querySelectorAll('input[name="intensity"]')) {
     el.addEventListener('change', () => {
       const p = PRESETS.find((x) => x.id === presetEl.value);
-      if (p) setMixUI(mixForIntensity(p.mix, getRadio('intensity') as Intensity));
+      if (p) setMix(mixForIntensity(p.mix, getRadio('intensity') as Intensity));
       markEdited();
     });
   }
@@ -309,8 +313,8 @@ if (form) {
   function onMixInput(changed: MixId) {
     const v = Math.min(100, Math.max(0, parseInt(mixSlider(changed).value, 10) || 0));
     const others = MIX_IDS.filter((i) => i !== changed) as MixId[];
-    const a = parseInt(mixSlider(others[0]).value, 10) || 0;
-    const b = parseInt(mixSlider(others[1]).value, 10) || 0;
+    const a = mix[others[0]];
+    const b = mix[others[1]];
     const remain = 100 - v;
     const sum = a + b;
     let na: number;
@@ -321,8 +325,7 @@ if (form) {
       nb = 0;
       na = remain;
     }
-    const mix = { [changed]: v, [others[0]]: na, [others[1]]: nb } as unknown as DrinkMix;
-    setMixUI(mix);
+    setMix({ ...mix, [changed]: v, [others[0]]: na, [others[1]]: nb });
     presetEl.value = 'custom';
     setPresetBlurb();
     markEdited();

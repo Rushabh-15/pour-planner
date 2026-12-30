@@ -150,6 +150,22 @@ try {
   await page('calc()');
   ok(await page(`${reported} return seen === 'news' && query('utm_source') === null`), 'so does Calculate on a tracking link');
 
+
+  console.log('Drink mix (sliders snap to 5% steps here, unlike happy-dom):');
+  const urlMix = `['b', 'w', 's'].map(query).join('/')`;
+  await open('/');
+  await page(`pick('preset', 'gameday'); calc()`);
+  const gameday = await page(`return [labels(), ${urlMix}].join(' ')`);
+  ok(gameday === '66/4/30 66/4/30', `Game day: labels and calculation agree (got ${gameday})`);
+  ok(await page(`return $('mix-beer').step === '5'`), 'sliders keep their 5% steps');
+  await page(`set('mix-beer', '55'); calc()`);
+  const dragged = await page(`return [labels(), ${urlMix}].join(' ')`);
+  ok(dragged.split(' ')[0] === dragged.split(' ')[1] && dragged.startsWith('55/'), `after dragging a slider they still agree (got ${dragged})`);
+  ok(dragged.split(' ')[0].split('/').reduce((a, n) => a + Number(n), 0) === 100, 'and total 100%');
+  await open('/?m=c&g=1000&h=4&e=gameday&i=h&b=66&w=4&s=30&n=0&c=0');
+  const beers = await page(`const before = $('breakdown').innerText; calc(); return [before, $('breakdown').innerText]`);
+  ok(/5,082/.test(beers[0]) && beers[0] === beers[1], 'a 66/4/30 link: Calculate with nothing changed gives the same list');
+
   console.log(`\n${pass} browser checks passed.`);
 } catch (err) {
   console.error(err);

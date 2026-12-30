@@ -372,11 +372,15 @@ if (form) {
   $('print-btn').addEventListener('click', () => {
     if (planOf(state)) window.print();
   });
+  let sharing = false; // a share sheet is open: ignore repeat clicks
   $('share-btn').addEventListener('click', async () => {
     const plan = planOf(state);
-    if (!plan) return;
+    if (!plan || sharing) return;
     const url = `${location.origin}${location.pathname}?${encode(plan.inputs)}`;
-    const outcome = await shareLink(url);
+    sharing = true;
+    const outcome = await shareLink(url).finally(() => {
+      sharing = false;
+    });
     if (outcome === 'copied') status('Shareable link copied!');
     if (outcome === 'blocked') status(url);
   });

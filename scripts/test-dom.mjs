@@ -426,4 +426,17 @@ function mountForSharing({ share, clipboardWorks = true }) {
   await cancelled.window.happyDOM?.close?.();
 }
 
+{
+  let close;
+  const busy = mountForSharing({ share: () => new Promise((r) => { close = r; }) });
+  await busy.click('share-btn');
+  await busy.click('share-btn');
+  ok(busy.log.shares === 1 && busy.log.copied.length === 0, 'clicking Share again while the sheet is open does nothing');
+  close();
+  await wait(5);
+  await busy.click('share-btn');
+  ok(busy.log.shares === 2, 'and Share works again once it closes');
+  await busy.window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

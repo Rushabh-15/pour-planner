@@ -308,7 +308,7 @@ async function noThanksNotSaved() {
     const v = await visitor();
     await v.go('/');
     await v.evaluate(`choose('allowed')`);
-    await wait(1500);
+    for (let i = 0; i < 200 && !v.views().length; i++) await wait(50); // sent, however busy the machine is
     const before = v.requests.length;
     await v.evaluate(`${breaks} $('cookie-settings').click(); choose('denied')`);
     const look = `return { on: frame() !== null, open: !$('consent').hidden, note: $('consent-note').textContent, said: $('consent-announce').textContent, saved: localStorage.getItem('analytics-consent') }`;

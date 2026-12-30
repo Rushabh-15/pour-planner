@@ -137,6 +137,19 @@ try {
   ok(await page(`return $('guests').value === '150' && root.state === 'stale' && query('g') === '80' && $('preset').value === 'bbq'`),
      'on a shared link: the plan shows, the typed value stays and marks it out of date');
 
+
+  console.log('Analytics:');
+  // gtag.js usually runs after the island has rewritten the URL. It reports
+  // config.page_location, or the address at that moment when that isn't set.
+  const reported = `const config = [...dataLayer].map((a) => [...a]).find((a) => a[0] === 'config');
+    const seen = new URL(config[2]?.page_location ?? location.href).searchParams.get('utm_source');`;
+  await open('/?m=c&g=80&h=4&e=birthday&i=m&b=45&w=30&s=25&n=0&c=0&utm_source=news');
+  ok(await page(`${reported} return seen === 'news'`), 'a plan link with UTM tags still reports them');
+  ok(await page(`return root.state === 'shown' && query('utm_source') === null`), 'and the address bar holds only the plan');
+  await open('/?utm_source=news');
+  await page('calc()');
+  ok(await page(`${reported} return seen === 'news' && query('utm_source') === null`), 'so does Calculate on a tracking link');
+
   console.log(`\n${pass} browser checks passed.`);
 } catch (err) {
   console.error(err);

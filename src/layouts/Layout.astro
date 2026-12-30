@@ -86,7 +86,9 @@ const faqLd =
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
 
-      gtag('config', 'G-HZT3KKH9NF');
+      // Pin the address as it was opened: the calculator rewrites the URL to the
+      // plan alone, which would drop utm_* tags before gtag.js gets to read them.
+      gtag('config', 'G-HZT3KKH9NF', { page_location: location.href });
     </script>
 
     <title>{title}</title>

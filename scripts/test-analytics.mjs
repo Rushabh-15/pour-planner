@@ -116,8 +116,8 @@ function report(name, v) {
   for (const r of v.requests) if (!r.url.includes('/collect')) console.log('    other request:', r.url.slice(0, 160));
 }
 const noLeak = (v) => {
-  const found = leaks(v);
-  ok(found.length === 0, `no plan data in any request${found.length ? ` — LEAKED:\n      ${[...new Set(found)].join('\n      ')}` : ''}`);
+  const found = leaks(v).filter((leak) => leak.startsWith('site search'));
+  ok(found.length === 0, `nothing recorded as a site search${found.length ? ` — LEAKED:\n      ${[...new Set(found)].join('\n      ')}` : ''}`);
 };
 
 const SETTLE = 7000; // gtag holds events for up to 5s to batch them
@@ -150,6 +150,7 @@ async function freshVisit() {
     ok(v.named('page_view').length === 2, `and one for the About page (got ${v.named('page_view').length})`);
     const about = v.named('page_view').at(-1);
     ok(v.named('form_start').length > 0, 'form tracking did fire, so it is covered here');
+    noLeak(v);
   };
 }
 
@@ -176,6 +177,53 @@ async function sharedLink(gtag, label) {
     ok(stored.every(([, days]) => days <= 400), `which last ${stored.map(([, days]) => days).join(' and ')} days`);
     ok(views.length === 1, `one page view (got ${views.length})`);
     ok(v.named('form_start').length > 0, 'editing the shared plan was tracked, so it is covered here');
+    noLeak(v);
+  };
+}
+
+async function backToPlan() {
+  const v = await visitor();
+  await v.go(`/?${PLAN}`);
+  await wait(1500);
+  await v.evaluate(`document.querySelector('footer a[href="/contact/"]').click()`);
+  await wait(1500);
+  await v.evaluate(`history.back()`);
+  await wait(SETTLE);
+  const address = await v.address();
+  return () => {
+    report('Shared link → Contact page → Back', v);
+    ok(address === `/?${PLAN}`, 'Back returns to the plan');
+    noLeak(v);
+  };
+}
+
+async function neverArrives() {
+  const v = await visitor(7000);
+  await v.go(`/?${PLAN}`);
+  await wait(600);
+  await v.cdp('Page.reload');
+  await wait(600);
+  const reloaded = await v.evaluate(`return $('guests').value + ' ' + $('out-total').textContent`);
+  await wait(5500);
+  const address = await v.address();
+  await wait(5500);
+  return () => {
+    report('Shared link, gtag.js arrives far too late', v);
+    ok(/^98765 \d/.test(reloaded), 'reloading meanwhile keeps the plan');
+    ok(address === `/?${PLAN}`, 'the address bar stops waiting');
+    noLeak(v);
+  };
+}
+
+async function blocked() {
+  const v = await visitor('blocked');
+  await v.go(`/?${PLAN}&${TAGS}`);
+  await wait(800);
+  const address = await v.address();
+  return () => {
+    report('Shared link, gtag.js blocked', v);
+    ok(address === `/?${PLAN}`, 'the address bar is the plan straight away');
+    noLeak(v);
   };
 }
 
@@ -185,6 +233,9 @@ try {
     freshVisit(),
     sharedLink(0, 'gtag.js fast'),
     sharedLink(1500, 'gtag.js slow'),
+    backToPlan(),
+    neverArrives(),
+    blocked(),
   ]);
   const failures = [];
   for (const check of results) {

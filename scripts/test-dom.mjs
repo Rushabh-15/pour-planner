@@ -481,4 +481,20 @@ function mountForSharing({ share, clipboardWorks = true }) {
   await window.happyDOM?.close?.();
 }
 
+// ═══════════════ N. Exponents: 1e3 is a valid thing to type in a number field ═══════════════
+{
+  console.log('Exponents:');
+  const window = mount('https://howmuchbooze.com/');
+  const { $, commit, calc, query } = tools(window);
+  commit('guests', '1e3');
+  commit('nonDrinkers', '1.5e2');
+  commit('hours', '1e1');
+  ok($('guests').value === '1000' && $('nonDrinkers').value === '150' && $('hours').value === '10', '1e3 guests, 1.5e2 non-drinkers, 1e1 hours read as 1000, 150, 10');
+  calc();
+  ok(/g=1000&h=10&/.test(query()) && /n=150\b/.test(query()), 'and are calculated that way');
+  commit('guests', '12.7');
+  ok($('guests').value === '12', 'decimals still round down to whole guests');
+  await window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

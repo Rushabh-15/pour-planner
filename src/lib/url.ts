@@ -19,17 +19,28 @@ const VALID_PRESETS: PresetId[] = [
 const clamp = (n: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, n));
 
+/**
+ * Read a number a person typed or put in a link; NaN if it isn't one. Not
+ * parseInt: that reads 1e3 as 1.
+ */
+export function readNumber(text: string): number {
+  const n = parseFloat(text);
+  return Number.isFinite(n) ? n : NaN;
+}
+/** The same, as a whole number. */
+export const readWhole = (text: string): number => Math.trunc(readNumber(text));
+
 /** Parse an int from a string, falling back to a default on garbage. */
 function int(value: string | null, fallback: number): number {
   if (value == null) return fallback;
-  const n = parseInt(value, 10);
-  return Number.isFinite(n) ? n : fallback;
+  const n = readWhole(value);
+  return Number.isNaN(n) ? fallback : n;
 }
 
 function float(value: string | null, fallback: number): number {
   if (value == null) return fallback;
-  const n = parseFloat(value);
-  return Number.isFinite(n) ? n : fallback;
+  const n = readNumber(value);
+  return Number.isNaN(n) ? fallback : n;
 }
 
 /** Force a mix to whole percentages that sum to exactly 100. */
@@ -179,7 +190,7 @@ export function decode(search: string): CalculatorInputs {
   const raw: CalculatorInputs = {
     mode: 'custom',
     // Unreadable stays NaN: the one value nobody can guess. See 'needs-guests'.
-    guests: p.has('g') ? parseInt(p.get('g')!, 10) : base.guests,
+    guests: p.has('g') ? readWhole(p.get('g')!) : base.guests,
     hours: float(p.get('h'), base.hours),
     preset: presetRaw && VALID_PRESETS.includes(presetRaw) ? presetRaw : base.preset,
     intensity: quick ? 'moderate' : intensity,

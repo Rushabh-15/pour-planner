@@ -23,7 +23,7 @@
 import { EMPTY, missingEssential, planOf, transition, viewOf } from '../lib/calc-state';
 import type { CalcEvent, CalcState, Plan } from '../lib/calc-state';
 import { calculate } from '../lib/calculator';
-import { encode, readLink, sanitizeInputs } from '../lib/url';
+import { encode, readLink, readNumber, readWhole, sanitizeInputs } from '../lib/url';
 import {
   renderShoppingList,
   renderBreakdown,
@@ -104,14 +104,14 @@ if (form) {
       // The Quick/Custom/Build mode tabs are gone — the live mix + intensity
       // always apply, which is exactly what `custom` means to the engine.
       mode: 'custom' as Mode,
-      guests: parseInt(guestsEl.value, 10),
-      hours: parseFloat(hoursEl.value),
+      guests: readWhole(guestsEl.value),
+      hours: readNumber(hoursEl.value),
       preset: presetEl.value as PresetId,
       intensity: (getRadio('intensity') || 'moderate') as Intensity,
       mix,
       signatureCocktail: sigToggle.checked,
       signatureName: sigNameEl.value,
-      nonDrinkers: parseInt(nonDrinkersEl.value, 10) || 0, // blank = none
+      nonDrinkers: readWhole(nonDrinkersEl.value) || 0, // blank = none
     });
   }
 

@@ -203,6 +203,12 @@ ok(calculate(legacy.inputs).breakdown.totalDrinks === 529, 'the 529-drink quick 
 ok(legacy.notes.ignored.join() === 'i,b,w,s' && legacy.notes.defaulted.length === 0, 'notes say a quick link ignores i, b, w, s');
 ok(readLink('?m=b&g=80&h=5&e=wedding&i=m&b=35&w=45&s=20&n=0&c=0').notes.defaulted.length === 0, 'a build link needs no notes');
 
+// 23. The same in a hand-written link. (Links this app writes never contain exponents.)
+const exp = readLink('?m=c&g=1e3&h=4&e=bbq&i=m&b=7e1&w=15&s=15&n=1e1&c=0');
+ok(exp.inputs.guests === 1000 && exp.inputs.nonDrinkers === 10 && exp.inputs.mix.beer === 70, 'g=1e3 in a link means 1000');
+ok(exp.notes.clamped.length === 0, 'and is not reported as adjusted');
+ok(readLink('?g=50abc&h=4').inputs.guests === 50 && Number.isNaN(readLink('?g=1e999').inputs.guests), 'other odd values read as before');
+
 console.log('\\n' + pass + ' checks passed.');
 `;
 

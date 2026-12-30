@@ -5,7 +5,7 @@
  *   empty ──calculated──▶ shown ──edited──▶ stale ──calculated──▶ shown
  *   any ──rejected──▶ rejected        (keeps the earlier plan, if there was one)
  *   rejected ──edited, now valid──▶ stale, or empty without an earlier plan
- *   any ──crashed───▶ crashed         (keeps the earlier plan, if there was one)
+ *   any ──crashed───▶ crashed         (same; only the next calculated clears it)
  *
  * The island (src/scripts/calculator.ts) sends events through transition() and
  * paints whatever viewOf() says. Nothing else decides what is on screen.
@@ -28,8 +28,8 @@ export type CalcState =
   | { status: 'stale'; plan: Plan }
   /** Calculate was pressed with unusable input. */
   | { status: 'rejected'; previous: Plan | null }
-  /** Something threw; the crash panel is up. */
-  | { status: 'crashed'; previous: Plan | null };
+  /** Something threw; the crash panel is up. `rejected`: unusable input since then. */
+  | { status: 'crashed'; previous: Plan | null; rejected: boolean };
 
 export type CalcEvent =
   /** `valid`: the form could be calculated as it now stands. */
@@ -70,15 +70,20 @@ export function transition(state: CalcState, event: CalcEvent): CalcState {
       if (state.status === 'rejected' && event.valid) {
         return state.previous ? { status: 'stale', plan: state.previous } : EMPTY;
       }
+      if (state.status === 'crashed' && state.rejected && event.valid) {
+        return { ...state, rejected: false };
+      }
       return state;
     case 'calculated':
-      return state.status === 'crashed'
-        ? { status: 'crashed', previous: event.plan }
-        : { status: 'shown', plan: event.plan };
+      return { status: 'shown', plan: event.plan };
     case 'rejected':
-      return state.status === 'crashed' ? state : { status: 'rejected', previous: planOf(state) };
+      return state.status === 'crashed'
+        ? { ...state, rejected: true }
+        : { status: 'rejected', previous: planOf(state) };
     case 'crashed':
-      return state.status === 'crashed' ? state : { status: 'crashed', previous: planOf(state) };
+      return state.status === 'crashed'
+        ? state
+        : { status: 'crashed', previous: planOf(state), rejected: false };
   }
 }
 
@@ -107,7 +112,7 @@ export function viewOf(state: CalcState): CalcView {
     crashed: state.status === 'crashed',
   };
   if (state.status === 'stale') view.cue = { kind: 'stale', text: STALE_TEXT };
-  if (state.status === 'rejected') {
+  if (state.status === 'rejected' || (state.status === 'crashed' && state.rejected)) {
     view.cue = { kind: 'error', text: outdated ? `${REJECTED_TEXT} ${OUTDATED_TEXT}` : REJECTED_TEXT };
   }
   return view;

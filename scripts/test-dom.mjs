@@ -301,4 +301,28 @@ function tools(window) {
   await window.happyDOM?.close?.();
 }
 
+// ═══════════════ H. The crash panel clears on the next successful calculation ═══════════════
+{
+  console.log('Crash panel:');
+  const window = mount('https://howmuchbooze.com/');
+  const { $, set, calc, root } = tools(window);
+  const realError = window.console.error;
+  window.console.error = () => {};
+  const realReplace = window.history.replaceState;
+  window.history.replaceState = () => { throw new Error('boom'); };
+  calc();
+  ok(root.state === 'crashed' && !$('calc-error').hidden, 'a throw shows the crash panel');
+  window.history.replaceState = realReplace;
+  window.console.error = realError;
+
+  set('guests', '0');
+  calc();
+  ok(!$('calc-error').hidden && $('calc-status').dataset.kind === 'error', 'rejected input after a crash: panel stays, input error shows');
+  set('guests', '60');
+  ok(!$('calc-error').hidden && $('calc-status').dataset.kind !== 'error', 'editing alone does not dismiss the panel');
+  calc();
+  ok(root.state === 'shown' && $('calc-error').hidden, 'the next successful calculation clears it');
+  await window.happyDOM?.close?.();
+}
+
 console.log(`\n${pass} interaction checks passed.`);

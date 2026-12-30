@@ -133,12 +133,13 @@ const S = {
   shown: { status: 'shown', plan: planA },
   stale: { status: 'stale', plan: planA },
   rejected: { status: 'rejected', previous: planA },
-  crashed: { status: 'crashed', previous: planA },
+  crashed: { status: 'crashed', previous: planA, rejected: false },
 };
 const go = (from, event) => transition(S[from], event);
-for (const from of ['empty', 'shown', 'stale', 'rejected']) {
+for (const from of ['empty', 'shown', 'stale', 'rejected', 'crashed']) {
   const next = go(from, { type: 'calculated', plan: planB });
   ok(next.status === 'shown' && planOf(next) === planB, from + ' + calculated → shown, with the new plan');
+  if (from === 'crashed') continue;
   for (const type of ['rejected', 'crashed']) {
     const after = go(from, { type });
     ok(after.status === type && planOf(after) === planOf(S[from]), from + ' + ' + type + ' → ' + type + ', plan kept');
@@ -151,6 +152,10 @@ ok(go('stale', { type: 'edited', valid: true }) === S.stale, 'stale + edited →
 ok(go('rejected', { type: 'edited', valid: false }) === S.rejected, 'rejected + edited, still invalid → no change');
 ok(go('rejected', { type: 'edited', valid: true }).status === 'stale', 'rejected + edited, now valid → stale');
 ok(transition({ status: 'rejected', previous: null }, { type: 'edited', valid: true }) === EMPTY, 'same with no earlier plan → empty');
+
+const crashedRejected = go('crashed', { type: 'rejected' });
+ok(crashedRejected.status === 'crashed' && viewOf(crashedRejected).cue.kind === 'error', 'crashed + rejected → still crashed, with the input error');
+ok(viewOf(transition(crashedRejected, { type: 'edited', valid: true })).cue === null, 'crashed + edited, now valid → input error clears, panel stays');
 
 // 19. Each state has exactly one look.
 const look = (st) => { const v = viewOf(st); return [v.result, v.button, v.cue && v.cue.kind, v.crashed].join(' '); };

@@ -30,7 +30,7 @@ export const SITE = {
  * the build date.
  */
 export const PRIVACY_LAST_UPDATED = 'December 30, 2026';
-export const TERMS_LAST_UPDATED = 'June 20, 2026';
+export const TERMS_LAST_UPDATED = 'December 30, 2026';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Per-page <head> metadata. `description` doubles as the og:description and the

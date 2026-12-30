@@ -534,4 +534,16 @@ function mountForSharing({ share, clipboardWorks = true }) {
   ok(pages.every((p) => !/googletagmanager|google-analytics|gtag/.test(p)), 'no Google script or address in the page');
 }
 
+// ═══════════════ R. Terms: short, and no unfinished text anywhere ═══════════════
+{
+  console.log('Terms and placeholders:');
+  const visible = (page) => bodyOf(page).replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const terms = visible('terms/index.html');
+  ok(/estimates/.test(terms) && /Drink responsibly/.test(terms) && /legal drinking age/.test(terms), 'terms keep the estimate, responsible drinking and age notes');
+  ok(!/jurisdiction|governed by|legal entity|template/i.test(terms), 'and have no legal entity or jurisdiction clause');
+  const pages = ['index.html', 'wedding-alcohol-calculator/index.html', 'about/index.html', 'contact/index.html', 'privacy/index.html', 'terms/index.html', '404.html', '500.html'];
+  const unfinished = pages.flatMap((p) => visible(p).match(/\[[^\]]*\]/g) ?? []);
+  ok(unfinished.length === 0, `no [placeholder] text on any page${unfinished.length ? `: ${unfinished.join(' ')}` : ''}`);
+}
+
 console.log(`\n${pass} interaction checks passed.`);

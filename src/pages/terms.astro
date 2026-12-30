@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
 import { PAGE, TERMS_LAST_UPDATED } from '../config/content';
+import { AFFILIATE_ENABLED } from '../config/affiliate.config';
 import { CONTACT_EMAIL } from '../config/contact.config';
 
 // Shared prose classes (literals so the Tailwind v4 scanner picks them up).
@@ -22,121 +23,55 @@ const mailto = `mailto:${CONTACT_EMAIL}`;
     <PageHero
       eyebrow="Terms"
       title="Terms & Conditions"
-      lead="The ground rules for using How Much Booze. In short: it gives planning estimates, not guarantees — please drink responsibly and follow your local laws."
+      lead="In short: the numbers are planning estimates, not guarantees. Please drink responsibly and follow your local laws."
     />
 
     <div class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
       <p class="text-sm text-mute">Last updated: {TERMS_LAST_UPDATED}</p>
-      <p class="mt-6 rounded-lg border border-hairline bg-canvas-soft px-4 py-3 text-sm text-mute">
-        This page is a plain-language, informational template — not legal advice. Please review and
-        adapt it (ideally with a professional) to your business and jurisdiction before relying on it.
-      </p>
 
       <section class={sec}>
-        <h2 class={h2}>1. Acceptance of these terms</h2>
+        <h2 class={h2}>Results are estimates</h2>
         <p class={p}>
-          By accessing or using How Much Booze (the “site”), you agree to these Terms &amp;
-          Conditions and to our <a class={link} href="/privacy/">Privacy Policy</a>. If you do not
-          agree, please do not use the site.
+          How Much Booze is a free personal project. Its shopping lists come from standard US serving
+          sizes and common party-planning rules of thumb. Every crowd is different, so the results may
+          be wrong for yours. Check them against your own judgment before you buy.
         </p>
       </section>
 
       <section class={sec}>
-        <h2 class={h2}>2. Estimates only — no guarantee of accuracy</h2>
+        <h2 class={h2}>Drink responsibly</h2>
         <p class={p}>
-          How Much Booze provides estimates for planning purposes only. The calculations are based
-          on standard US serving sizes and common event-planning rules of thumb, and every event and
-          crowd is different. We do not guarantee that the results are accurate, complete or suitable
-          for your situation. Use them at your own discretion, apply your own judgment, and keep a
-          little extra on hand rather than relying on an exact figure.
+          The site is for adults of legal drinking age where they live. Follow your local alcohol
+          laws, serve responsibly, never serve anyone underage, and make sure nobody drives after
+          drinking. The calculator estimates how much to buy, not how much anyone should drink.
         </p>
       </section>
 
       <section class={sec}>
-        <h2 class={h2}>3. Responsible use</h2>
+        <h2 class={h2}>No guarantees</h2>
         <p class={p}>
-          How Much Booze is intended for adults of legal drinking age. By using it you agree to
-          follow the alcohol laws that apply where you are, to drink and serve responsibly, and to
-          take reasonable care of your guests. You are solely responsible for decisions about
-          purchasing, serving and consuming alcohol. We are not responsible for any consumption
-          decisions or outcomes, or for any injury, damage or loss that results from using the tool
-          or from any event you plan with it.
+          The site is provided as is, with no promise that it is accurate or always available. As far
+          as the law allows, we are not responsible for any loss or harm that comes from using it or
+          its results.
         </p>
       </section>
 
-      <section class={sec}>
-        <h2 class={h2}>4. No warranties</h2>
-        <p class={p}>
-          The site and the calculator are provided “as is” and “as available,” without warranties of
-          any kind, whether express or implied, including (without limitation) accuracy, fitness for
-          a particular purpose, and uninterrupted or error-free operation.
-        </p>
-      </section>
+      {AFFILIATE_ENABLED && (
+        <section class={sec}>
+          <h2 class={h2}>Affiliate links</h2>
+          <p class={p}>
+            Some links go to retailers. If you buy through one, we may earn a commission at no extra
+            cost to you. This never changes the estimates.
+          </p>
+        </section>
+      )}
 
       <section class={sec}>
-        <h2 class={h2}>5. Limitation of liability</h2>
+        <h2 class={h2}>Privacy, changes and contact</h2>
         <p class={p}>
-          To the fullest extent permitted by law, How Much Booze and its operators will not be liable
-          for any indirect, incidental, special or consequential damages, or for any loss arising out
-          of your use of — or inability to use — the site or its results, even if advised of the
-          possibility of such damages.
-        </p>
-      </section>
-
-      <section class={sec}>
-        <h2 class={h2}>6. Affiliate disclosure</h2>
-        <p class={p}>
-          The site may contain affiliate links to retailers in the future. If it does, we may earn a
-          commission on qualifying purchases at no extra cost to you. This never changes the
-          estimates the calculator produces.
-        </p>
-        {/* FILL IN IF ENABLED — Affiliate disclosure:
-            Once affiliate links are live (AFFILIATE_ENABLED in src/config/affiliate.config.ts),
-            add any program-specific wording required by your affiliate partners here. */}
-      </section>
-
-      <section class={sec}>
-        <h2 class={h2}>7. Intellectual property</h2>
-        <p class={p}>
-          Unless otherwise noted, the content on this site — text, design, layout and the calculator
-          itself — is owned by How Much Booze ([your legal entity / owner name]) and protected by
-          applicable intellectual-property laws. You may use the tool and share your own results for
-          personal, non-commercial planning. Please do not copy, scrape or republish the site’s
-          content without permission.
-        </p>
-      </section>
-
-      <section class={sec}>
-        <h2 class={h2}>8. External links</h2>
-        <p class={p}>
-          The site may link to third-party websites we do not control. We are not responsible for
-          their content, products or practices, and a link does not imply endorsement. Visiting any
-          linked site is at your own risk and subject to that site’s own terms.
-        </p>
-      </section>
-
-      <section class={sec}>
-        <h2 class={h2}>9. Governing law</h2>
-        <p class={p}>
-          These terms are governed by the laws of [your jurisdiction], without regard to its
-          conflict-of-laws rules. [Add any venue or dispute-resolution wording your jurisdiction
-          calls for.]
-        </p>
-      </section>
-
-      <section class={sec}>
-        <h2 class={h2}>10. Changes to these terms</h2>
-        <p class={p}>
-          We may update these terms from time to time. Changes take effect when posted, and we will
-          revise the “Last updated” date above. By continuing to use the site after changes are
-          posted, you accept the updated terms.
-        </p>
-      </section>
-
-      <section class={sec}>
-        <h2 class={h2}>11. Contact us</h2>
-        <p class={p}>
-          Questions about these terms? Email us at <a class={link} href={mailto}>{CONTACT_EMAIL}</a>.
+          The <a class={link} href="/privacy/">Privacy Policy</a> covers what happens to your
+          information. If these terms change, so will the “Last updated” date at the top. Questions?
+          Email us at <a class={link} href={mailto}>{CONTACT_EMAIL}</a>.
         </p>
       </section>
     </div>
